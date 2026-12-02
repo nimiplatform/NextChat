@@ -1,5 +1,6 @@
+import { StoreKey } from "../constant";
 import { StateStorage } from "zustand/middleware";
-import { get, set, del, clear } from "idb-keyval";
+import { get, set, del, delMany } from "idb-keyval";
 import { safeLocalStorage } from "@/app/utils";
 
 const localStorage = safeLocalStorage();
@@ -37,9 +38,9 @@ class IndexedDBStorage implements StateStorage {
 
   public async clear(): Promise<void> {
     try {
-      await clear();
-    } catch (error) {
-      localStorage.clear();
+      await delMany(Object.values(StoreKey));
+    } finally {
+      for (const name of Object.values(StoreKey)) localStorage.removeItem(name);
     }
   }
 }

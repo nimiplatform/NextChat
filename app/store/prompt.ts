@@ -152,18 +152,14 @@ export const usePromptStore = createPersistStore(
         return;
       }
 
-      const PROMPT_URL = "./prompts.json";
-
-      type PromptList = Array<[string, string]>;
-
-      fetch(PROMPT_URL)
-        .then((res) => res.json())
+      import("../prompts.json")
+        .then((module) => module.default)
         .then((res) => {
           let fetchPrompts = [res.en, res.tw, res.cn];
           if (getLang() === "cn") {
             fetchPrompts = fetchPrompts.reverse();
           }
-          const builtinPrompts = fetchPrompts.map((promptList: PromptList) => {
+          const builtinPrompts = fetchPrompts.map((promptList) => {
             return promptList.map(
               ([title, content]) =>
                 ({

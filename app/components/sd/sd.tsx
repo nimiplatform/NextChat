@@ -127,7 +127,11 @@ export function Sd() {
                 chatStyles["chat-body-title"],
               )}
             >
-              <div className={`window-header-main-title`}>Stability AI</div>
+              <div className={`window-header-main-title`}>
+                {navigator.language.startsWith("zh")
+                  ? "图像生成"
+                  : "Image generation"}
+              </div>
               <div className="window-header-sub-title">
                 {Locale.Sd.SubTitle(sdImages.length || 0)}
               </div>

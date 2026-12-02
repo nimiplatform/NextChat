@@ -1,0 +1,121 @@
+app_id: io.github.nimiplatform.nextchat
+public_slug: nextchat
+display_name: NextChat
+version: 2.16.1
+profile: standalone
+manifest_role: submitted-input
+app_access: [runtime.consume, integration.provide, integration.consume]
+capability_contract_refs: [text.generate, image.generate, audio.synthesize, realtime.interact]
+required_standardized_feature_refs: []
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:1478
+    host_source_directory: src-electron
+  web:
+    command: pnpm run dev:web-renderer
+    origin: https://nextchat-official.localhost:4491
+    redirect_uri: https://nextchat-official.localhost:4491/
+    client_id: io.github.nimiplatform.nextchat.web.dev
+    local:
+      origin: https://nextchat.localhost:4491
+      redirect_uri: https://nextchat.localhost:4491/
+      client_id: io.github.nimiplatform.nextchat.web.dev
+storage_policy:
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: User-selected backup and export destinations
+      purpose: Conversation transcripts, images and workspace backups
+      expected_size_band: Depends on attached media and conversation length
+metadata:
+  summary: Chat with AI, reuse prompt masks, generate images and revisit conversations.
+  author: Yidadaa and NextChat contributors
+  icon: public/android-chrome-512x512.png
+  release_notes: RELEASE_NOTES.md
+  homepage_url: https://github.com/nimiplatform/NextChat
+  support_url: https://github.com/nimiplatform/NextChat/issues
+  storefront:
+    schema_version: 2
+    default_locale: en
+    primary_genre: companions-chat
+    secondary_genres: [creative-studio]
+    tag_ids: [conversation, creativity, voice]
+    brand: { accent_color: '#2195A8', surface_tone: light }
+    locales:
+      en:
+        display_name: NextChat
+        tagline: Chat with a picture, sketch an idea or think aloud.
+        summary: Keep conversations, prompt masks and drawings in one workspace. Read an answer aloud, talk in real time or export a conversation to revisit it later.
+        highlights:
+          - id: vision
+            title: Ask about an image
+            description: Attach a picture and ask a model that supports images to describe the scene or refine your caption.
+            showcase_id: visual-chat
+          - id: masks
+            title: Start with a role
+            description: Choose a prompt mask for writing or learning, edit its instructions and reuse it in a new chat.
+            showcase_id: prompt-masks
+          - id: media
+            title: Draw and speak
+            description: Generate an image, listen to a reply or open a voice conversation with your configured models.
+      zh:
+        display_name: NextChat
+        tagline: 带图提问，用文字绘图，也可以开口交流。
+        summary: 在同一处保存对话、角色面具和绘画记录。让助手朗读回答，进行实时语音对话，或导出聊天记录，稍后继续。
+        introduction_file: NIMI_APP.zh.md
+        highlights:
+          - id: vision
+            title: 看图提问
+            description: 附上图片，请支持视觉输入的模型描述场景、辨认物品，或帮你撰写配图说明。
+            showcase_id: visual-chat
+          - id: masks
+            title: 为新对话选一个角色
+            description: 从写作、学习等角色面具开始，编辑提示词，再将它用于下一次对话。
+            showcase_id: prompt-masks
+          - id: media
+            title: 绘图和语音交流
+            description: 使用选好的模型生成图片、朗读回答，或打开麦克风进行实时对话。
+    media:
+      capsule_wide:
+        default: assets/storefront/capsule.webp
+        alt: { en: NextChat beside a watercolor of a celadon teacup, zh: NextChat 图标与水彩青瓷茶杯 }
+      hero_banner:
+        default: assets/storefront/hero.webp
+        focal_point: { x: 0.70, y: 0.51 }
+        alt: { en: Sunlight falling across a teacup drawn in NextChat, zh: NextChat 生成的茶杯画面，阳光落在杯沿 }
+      showcase:
+        - id: visual-chat
+          kind: poster
+          default: assets/storefront/visual-chat.webp
+          target_carrier: desktop
+          is_fictional_sample: true
+          title: { en: Picture conversation, zh: 看图对话 }
+          caption: { en: The desktop chat describes the teacup from a generated watercolor., zh: 在桌面对话中附上生成的水彩画，让助手描述杯子和光线。 }
+          alt: { en: NextChat desktop showing the attached teacup and its Chinese description, zh: 桌面聊天界面中显示茶杯图片和中文描述 }
+        - id: prompt-masks
+          kind: poster
+          default: assets/storefront/masks.webp
+          target_carrier: desktop
+          is_fictional_sample: false
+          title: { en: Prompt masks, zh: 角色面具 }
+          caption: { en: Choose a saved role before starting a conversation., zh: 从角色面具开始一段新的对话。 }
+          alt: { en: Desktop role picker with writing and learning masks, zh: 桌面端角色选择页中的写作与学习面具 }
+safety_profile:
+  intended_audience: general
+  content_descriptors: []
+  ai:
+    direct_interaction: true
+    interaction_notice: absent
+    risk_features: []
+    subject_notice: not-applicable
+    outputs:
+      - { modality: text, exposure: publishable, publication_control: user-confirmed, in_product_notice: absent, export_visible_marking: absent, machine_readable_marking: absent }
+      - { modality: image, exposure: publishable, publication_control: user-confirmed, in_product_notice: absent, export_visible_marking: absent, machine_readable_marking: absent }
+      - { modality: audio, exposure: exportable, publication_control: not-applicable, in_product_notice: absent, export_visible_marking: absent, machine_readable_marking: absent }
+  data_practices:
+    publisher_direct_external_network: true
+    telemetry: []
+    third_party_account: optional
+    user_content_sharing: public
+    commercial_features: []
+    sensitive_data_categories: []
+  high_impact_decision_uses: []

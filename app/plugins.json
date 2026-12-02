@@ -1,0 +1,53 @@
+[
+  {
+    "id": "dalle3",
+    "name": "Image generation",
+    "definition": {
+      "openapi": "3.0.3",
+      "info": {
+        "title": "Image generation",
+        "version": "1.0.0"
+      },
+      "paths": {
+        "/image": {
+          "post": {
+            "operationId": "generateImage",
+            "summary": "Create an image from a description and attach it to the conversation.",
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "prompt": {
+                        "type": "string",
+                        "description": "The image description."
+                      }
+                    },
+                    "required": ["prompt"]
+                  }
+                }
+              }
+            },
+            "responses": {
+              "200": {
+                "description": "The image is attached to the conversation."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "arxivsearch",
+    "name": "ArxivSearch",
+    "schema": "https://raw.githubusercontent.com/ChatGPTNextWeb/NextChat-Awesome-Plugins/main/plugins/arxivsearch/openapi.json"
+  },
+  {
+    "id": "duckduckgolite",
+    "name": "DuckDuckGoLiteSearch",
+    "schema": "https://raw.githubusercontent.com/ChatGPTNextWeb/NextChat-Awesome-Plugins/main/plugins/duckduckgolite/openapi.json"
+  }
+]

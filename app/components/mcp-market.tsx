@@ -1,3 +1,4 @@
+import { isDesktopSession } from "../nimi/session";
 import { IconButton } from "./button";
 import { ErrorBoundary } from "./error";
 import styles from "./mcp-market.module.scss";
@@ -20,6 +21,7 @@ import {
   pauseMcpServer,
   restartAllClients,
   resumeMcpServer,
+  removeMcpServer,
 } from "../mcp/actions";
 import {
   ListToolsResponse,
@@ -32,7 +34,6 @@ import clsx from "clsx";
 import PlayIcon from "../icons/play.svg";
 import StopIcon from "../icons/pause.svg";
 import { Path } from "../constant";
-import { useAccessStore } from "../store";
 
 interface ConfigProperty {
   type: string;
@@ -43,7 +44,7 @@ interface ConfigProperty {
 
 export function McpMarketPage() {
   const navigate = useNavigate();
-  const accessCode = useAccessStore((state) => state.accessCode);
+
   const [mcpEnabled, setMcpEnabled] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [userConfig, setUserConfig] = useState<Record<string, any>>({});
@@ -56,6 +57,11 @@ export function McpMarketPage() {
     Record<string, ServerStatusResponse>
   >({});
   const [loadingPresets, setLoadingPresets] = useState(true);
+  const [manual, setManual] = useState(false);
+  const [definition, setDefinition] = useState(
+    JSON.stringify({ id: "", command: "", args: [] }, null, 2),
+  );
+  const [manualError, setManualError] = useState("");
   const [presetServers, setPresetServers] = useState<PresetServer[]>([]);
   const [loadingStates, setLoadingStates] = useState<Record<string, string>>(
     {},
@@ -78,7 +84,7 @@ export function McpMarketPage() {
     if (!mcpEnabled || !config) return;
 
     const updateStatuses = async () => {
-      const statuses = await getClientsStatus(accessCode);
+      const statuses = await getClientsStatus();
       setClientStatuses(statuses);
     };
 
@@ -88,7 +94,7 @@ export function McpMarketPage() {
     const timer = setInterval(updateStatuses, 1000);
 
     return () => clearInterval(timer);
-  }, [mcpEnabled, config, accessCode]);
+  }, [mcpEnabled, config]);
 
   // 加载预设服务器
   useEffect(() => {
@@ -118,11 +124,11 @@ export function McpMarketPage() {
       if (!mcpEnabled) return;
       try {
         setIsLoading(true);
-        const config = await getMcpConfigFromFile(accessCode);
+        const config = await getMcpConfigFromFile();
         setConfig(config);
 
         // 获取所有客户端的状态
-        const statuses = await getClientsStatus(accessCode);
+        const statuses = await getClientsStatus();
         setClientStatuses(statuses);
       } catch (error) {
         console.error("Failed to load initial state:", error);
@@ -132,7 +138,7 @@ export function McpMarketPage() {
       }
     };
     loadInitialState();
-  }, [mcpEnabled, accessCode]);
+  }, [mcpEnabled]);
 
   // 加载当前编辑服务器的配置
   useEffect(() => {
@@ -215,11 +221,7 @@ export function McpMarketPage() {
         ...(Object.keys(env).length > 0 ? { env } : {}),
       };
 
-      const newConfig = await addMcpServer(
-        savingServerId,
-        serverConfig,
-        accessCode,
-      );
+      const newConfig = await addMcpServer(savingServerId, serverConfig);
       setConfig(newConfig);
       showToast("Server configuration updated successfully");
     } catch (error) {
@@ -234,7 +236,7 @@ export function McpMarketPage() {
   // 获取服务器支持的 Tools
   const loadTools = async (id: string) => {
     try {
-      const result = await getClientTools(id, accessCode);
+      const result = await getClientTools(id);
       if (result) {
         setTools(result);
       } else {
@@ -269,15 +271,11 @@ export function McpMarketPage() {
           command: preset.command,
           args: [...preset.baseArgs],
         };
-        const newConfig = await addMcpServer(
-          preset.id,
-          serverConfig,
-          accessCode,
-        );
+        const newConfig = await addMcpServer(preset.id, serverConfig);
         setConfig(newConfig);
 
         // 更新状态
-        const statuses = await getClientsStatus(accessCode);
+        const statuses = await getClientsStatus();
         setClientStatuses(statuses);
       } finally {
         updateLoadingState(preset.id, null);
@@ -293,7 +291,7 @@ export function McpMarketPage() {
   const pauseServer = async (id: string) => {
     try {
       updateLoadingState(id, "Stopping server...");
-      const newConfig = await pauseMcpServer(id, accessCode);
+      const newConfig = await pauseMcpServer(id);
       setConfig(newConfig);
       showToast("Server stopped successfully");
     } catch (error) {
@@ -308,7 +306,7 @@ export function McpMarketPage() {
   const restartServer = async (id: string) => {
     try {
       updateLoadingState(id, "Starting server...");
-      await resumeMcpServer(id, accessCode);
+      await resumeMcpServer(id);
     } catch (error) {
       showToast(
         error instanceof Error
@@ -325,7 +323,7 @@ export function McpMarketPage() {
   const handleRestartAll = async () => {
     try {
       updateLoadingState("all", "Restarting all servers...");
-      const newConfig = await restartAllClients(accessCode);
+      const newConfig = await restartAllClients();
       setConfig(newConfig);
       showToast("Restarting all clients");
     } catch (error) {
@@ -601,7 +599,7 @@ export function McpMarketPage() {
                       {/* <IconButton
                         icon={<DeleteIcon />}
                         text="Remove"
-                        onClick={() => removeServer(server.id)}
+                        onClick={() => { void removeMcpServer(server.id).then(setConfig).catch(e=>showToast(String(e))); }}
                         disabled={isLoading}
                       /> */}
                     </>
@@ -661,6 +659,11 @@ export function McpMarketPage() {
           </div>
 
           <div className="window-actions">
+            {isDesktopSession() && (
+              <button type="button" onClick={() => setManual(true)}>
+                Add local server
+              </button>
+            )}
             <div className="window-action-button">
               <IconButton
                 icon={<RestartIcon />}
@@ -696,6 +699,75 @@ export function McpMarketPage() {
         </div>
 
         {/*编辑服务器配置*/}
+        {isDesktopSession() &&
+          Object.keys(config?.mcpServers ?? {})
+            .filter((id) => !presetServers.some((s) => s.id === id))
+            .map((id) => (
+              <section key={id} className={styles["server-card"]}>
+                <h3>{id}</h3>
+                <p>
+                  {clientStatuses[id]?.status ?? config?.mcpServers[id].status}
+                </p>
+                <button
+                  onClick={() => {
+                    setViewingServerId(id);
+                    void loadTools(id);
+                  }}
+                >
+                  Tools
+                </button>
+                <button
+                  onClick={() =>
+                    void removeMcpServer(id)
+                      .then(setConfig)
+                      .catch((e) => showToast(String(e)))
+                  }
+                >
+                  Remove {id}
+                </button>
+              </section>
+            ))}
+        {manual && (
+          <Modal
+            title="Add local MCP server"
+            onClose={() => setManual(false)}
+            actions={[
+              <button
+                key="save"
+                type="button"
+                onClick={async () => {
+                  try {
+                    const { id, ...cfg } = JSON.parse(definition);
+                    await addMcpServer(id, cfg);
+                    setConfig(await getMcpConfigFromFile());
+                    setClientStatuses(await getClientsStatus());
+                    setManual(false);
+                    setManualError("");
+                  } catch (e) {
+                    setManualError(e instanceof Error ? e.message : String(e));
+                  }
+                }}
+              >
+                Save server
+              </button>,
+            ]}
+          >
+            <label>
+              Server ID, command and arguments
+              <textarea
+                aria-label="MCP server configuration"
+                value={definition}
+                onChange={(event) => setDefinition(event.target.value)}
+                rows={8}
+              />
+            </label>
+            <p>
+              Review the command in the confirmation window before starting the
+              server on this computer.
+            </p>
+            {manualError && <p role="alert">{manualError}</p>}
+          </Modal>
+        )}
         {editingServerId && (
           <div className="modal-mask">
             <Modal

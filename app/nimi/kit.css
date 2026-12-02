@@ -1,0 +1,49 @@
+@import "tailwindcss";
+@import "@nimiplatform/kit/ui/styles.css";
+@source "../../node_modules/@nimiplatform/kit/dist";
+#root,
+.nextchat-frame {
+  height: 100dvh;
+  width: 100%;
+}
+.nextchat-frame {
+  display: flex;
+  flex-direction: column;
+}
+.nextchat-config-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 12px;
+  background: var(--white);
+}
+.nextchat-config-bar button,
+.nextchat-model-dialog > button {
+  cursor: pointer;
+  padding: 4px 12px;
+}
+.nextchat-product {
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.nextchat-product > div {
+  height: 100%;
+}
+.nextchat-product [class*="tight-container"] {
+  height: 100%;
+  width: 100%;
+}
+.nextchat-model-dialog {
+  position: fixed;
+  z-index: 40;
+  inset: 8% auto auto 50%;
+  transform: translateX(-50%);
+  width: min(44rem, 94vw);
+  max-height: 84vh;
+  overflow: auto;
+  background: var(--white);
+  color: var(--black);
+  border: 1px solid var(--border-in-light);
+  padding: 1rem;
+  border-radius: 12px;
+}

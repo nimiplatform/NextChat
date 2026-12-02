@@ -6,7 +6,7 @@ import {
   forwardRef,
   useImperativeHandle,
 } from "react";
-import { useParams } from "react-router";
+import { useParams } from "react-router-dom";
 import { IconButton } from "./button";
 import { nanoid } from "nanoid";
 import ExportIcon from "../icons/share.svg";
@@ -18,7 +18,7 @@ import ReloadButtonIcon from "../icons/reload.svg";
 import Locale from "../locales";
 import { Modal, showToast } from "./ui-lib";
 import { copyToClipboard, downloadAs } from "../utils";
-import { Path, ApiPath, REPO_URL } from "@/app/constant";
+import { Path, REPO_URL } from "@/app/constant";
 import { Loading } from "./home";
 import styles from "./artifacts.module.scss";
 
@@ -120,27 +120,21 @@ export function ArtifactsShareButton({
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState(id);
   const [show, setShow] = useState(false);
-  const shareUrl = useMemo(
-    () => [location.origin, "#", Path.Artifacts, "/", name].join(""),
-    [name],
-  );
-  const upload = (code: string) =>
-    id
-      ? Promise.resolve({ id })
-      : fetch(ApiPath.Artifacts, {
-          method: "POST",
-          body: code,
-        })
-          .then((res) => res.json())
-          .then(({ id }) => {
-            if (id) {
-              return { id };
-            }
-            throw Error();
-          })
-          .catch((e) => {
-            showToast(Locale.Export.Artifacts.Error);
-          });
+  const shareUrl = useMemo(() => {
+    const base =
+      location.protocol === "https:"
+        ? location.origin + "/"
+        : "https://nextchat.nimi.xyz/";
+    return base + "#" + Path.Artifacts + "/" + name;
+  }, [name]);
+  const upload = async (code: string) => {
+    if (id) return { id };
+    const compressed = new Blob([code])
+      .stream()
+      .pipeThrough(new CompressionStream("gzip"));
+    const bytes = new Uint8Array(await new Response(compressed).arrayBuffer());
+    return { id: bytes.toBase64({ alphabet: "base64url", omitPadding: true }) };
+  };
   return (
     <>
       <div className="window-action-button" style={style}>
@@ -158,6 +152,7 @@ export function ArtifactsShareButton({
                   setName(res?.id);
                 }
               })
+              .catch((e) => showToast(String(e)))
               .finally(() => setLoading(false));
           }}
         />
@@ -211,14 +206,14 @@ export function Artifacts() {
 
   useEffect(() => {
     if (id) {
-      fetch(`${ApiPath.Artifacts}?id=${id}`)
-        .then((res) => {
-          if (res.status > 300) {
-            throw Error("can not get content");
-          }
-          return res;
+      Promise.resolve()
+        .then(async () => {
+          const bytes = Uint8Array.fromBase64(id, { alphabet: "base64url" });
+          const decoded = new Blob([bytes])
+            .stream()
+            .pipeThrough(new DecompressionStream("gzip"));
+          return new Response(decoded).text();
         })
-        .then((res) => res.text())
         .then(setCode)
         .catch((e) => {
           showToast(Locale.Export.Artifacts.Error);

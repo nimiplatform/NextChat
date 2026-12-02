@@ -10,7 +10,7 @@ import {
 // import { fetch as tauriFetch, ResponseType } from "@tauri-apps/api/http";
 import { fetch as tauriStreamFetch } from "./utils/stream";
 import { VISION_MODEL_REGEXES, EXCLUDE_VISION_MODEL_REGEXES } from "./constant";
-import { useAccessStore } from "./store";
+
 import { ModelSize } from "./typing";
 
 export function trimTopic(topic: string) {
@@ -267,11 +267,11 @@ export function getMessageTextContentWithoutThinking(message: RequestMessage) {
     .trim();
 }
 
-export function getMessageImages(message: RequestMessage): string[] {
-  if (typeof message.content === "string") {
-    return [];
-  }
-  const urls: string[] = [];
+export function getMessageImages(
+  message: RequestMessage & { generatedImages?: string[] },
+): string[] {
+  const urls: string[] = [...(message.generatedImages ?? [])];
+  if (typeof message.content === "string") return urls;
   for (const c of message.content) {
     if (c.type === "image_url") {
       urls.push(c.image_url?.url ?? "");
@@ -281,7 +281,7 @@ export function getMessageImages(message: RequestMessage): string[] {
 }
 
 export function isVisionModel(model: string) {
-  const visionModels = useAccessStore.getState().visionModels;
+  const visionModels: string = "";
   const envVisionModels = visionModels?.split(",").map((m) => m.trim());
   if (envVisionModels?.includes(model)) {
     return true;

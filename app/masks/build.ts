@@ -12,14 +12,8 @@ const BUILTIN_MASKS: Record<string, BuiltinMask[]> = {
   en: EN_MASKS,
 };
 
-const dirname = path.dirname(__filename);
-
-fs.writeFile(
-  dirname + "/../../public/masks.json",
-  JSON.stringify(BUILTIN_MASKS, null, 4),
-  function (error) {
-    if (error) {
-      console.error("[Build] failed to build masks", error);
-    }
-  },
-);
+const output = path.join(import.meta.dirname, "builtin.generated.json");
+const content = JSON.stringify(BUILTIN_MASKS);
+if (!fs.existsSync(output) || fs.readFileSync(output, "utf8") !== content) {
+  fs.writeFileSync(output, content);
+}

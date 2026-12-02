@@ -8,6 +8,9 @@ const isApp = !!getClientConfig()?.isApp;
 const en: LocaleType = {
   WIP: "Coming Soon...",
   Error: {
+    ReplyStopped: "Reply stopped.",
+    EmptyResponse: "This reply was interrupted before it finished.",
+    ImageFollowUp: "Image created. The follow-up reply was interrupted.",
     Unauthorized: isApp
       ? `😆 Oops, there's an issue. No worries:
      \\ 1️⃣ New here? [Click to start chatting now 🚀](${SAAS_CHAT_UTM_URL})

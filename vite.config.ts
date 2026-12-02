@@ -1,0 +1,12 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwind from '@tailwindcss/vite';
+import svgr from 'vite-plugin-svgr';
+
+export default defineConfig({
+  base: './',
+  plugins: [svgr({ include: '**/icons/*.svg' }), react(), tailwind()],
+  resolve: { alias: { '@': import.meta.dirname }, dedupe: ['react','react-dom'] },
+  optimizeDeps: { entries: ['app/nimi/main.tsx'] },
+  server: { watch: { ignored: ['**/.nimi/**','**/dist*/**'] } },
+});

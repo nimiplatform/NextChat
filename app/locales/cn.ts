@@ -7,6 +7,9 @@ const isApp = !!getClientConfig()?.isApp;
 const cn = {
   WIP: "该功能仍在开发中……",
   Error: {
+    ReplyStopped: "已停止回复。",
+    EmptyResponse: "此次回复在完成前中断。",
+    ImageFollowUp: "图片已生成，后续文字回复中断。",
     Unauthorized: isApp
       ? `😆 对话遇到了一些问题，不用慌:
        \\ 1️⃣ 想要零配置开箱即用，[点击这里立刻开启对话 🚀](${SAAS_CHAT_UTM_URL})

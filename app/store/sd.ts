@@ -1,15 +1,10 @@
-import {
-  Stability,
-  StoreKey,
-  ACCESS_CODE_PREFIX,
-  ApiPath,
-} from "@/app/constant";
-import { getBearerToken } from "@/app/client/api";
+import { StoreKey } from "@/app/constant";
+import { generateImage } from "../nimi/generation";
+import { activeScope } from "../nimi/session";
+import { blobDataUrl } from "../utils/chat";
 import { createPersistStore } from "@/app/utils/store";
 import { nanoid } from "nanoid";
-import { uploadImage, base64Image2Blob } from "@/app/utils/chat";
 import { models, getModelParamBasicData } from "@/app/components/sd/sd-panel";
-import { useAccessStore } from "./access";
 
 const defaultModel = {
   name: models[0].name,
@@ -62,77 +57,19 @@ export const useSdStore = createPersistStore<
         this.stabilityRequestCall(data);
         okCall?.();
       },
-      stabilityRequestCall(data: any) {
-        const accessStore = useAccessStore.getState();
-        let prefix: string = ApiPath.Stability as string;
-        let bearerToken = "";
-        if (accessStore.useCustomConfig) {
-          prefix = accessStore.stabilityUrl || (ApiPath.Stability as string);
-          bearerToken = getBearerToken(accessStore.stabilityApiKey);
+      async stabilityRequestCall(data: any) {
+        let lifetime: AbortSignal | undefined;
+        try {
+          const scope = activeScope();
+          lifetime = scope.signal;
+          const image = await generateImage(data.params);
+          const img_data = await blobDataUrl(image);
+          scope.signal.throwIfAborted();
+          this.updateDraw({ ...data, status: "success", img_data });
+        } catch (e) {
+          if (lifetime?.aborted) return;
+          this.updateDraw({ ...data, status: "error", error: String(e) });
         }
-        if (!bearerToken && accessStore.enabledAccessControl()) {
-          bearerToken = getBearerToken(
-            ACCESS_CODE_PREFIX + accessStore.accessCode,
-          );
-        }
-        const headers = {
-          Accept: "application/json",
-          Authorization: bearerToken,
-        };
-        const path = `${prefix}/${Stability.GeneratePath}/${data.model}`;
-        const formData = new FormData();
-        for (let paramsKey in data.params) {
-          formData.append(paramsKey, data.params[paramsKey]);
-        }
-        fetch(path, {
-          method: "POST",
-          headers,
-          body: formData,
-        })
-          .then((response) => response.json())
-          .then((resData) => {
-            if (resData.errors && resData.errors.length > 0) {
-              this.updateDraw({
-                ...data,
-                status: "error",
-                error: resData.errors[0],
-              });
-              this.getNextId();
-              return;
-            }
-            const self = this;
-            if (resData.finish_reason === "SUCCESS") {
-              uploadImage(base64Image2Blob(resData.image, "image/png"))
-                .then((img_data) => {
-                  console.debug("uploadImage success", img_data, self);
-                  self.updateDraw({
-                    ...data,
-                    status: "success",
-                    img_data,
-                  });
-                })
-                .catch((e) => {
-                  console.error("uploadImage error", e);
-                  self.updateDraw({
-                    ...data,
-                    status: "error",
-                    error: JSON.stringify(e),
-                  });
-                });
-            } else {
-              self.updateDraw({
-                ...data,
-                status: "error",
-                error: JSON.stringify(resData),
-              });
-            }
-            this.getNextId();
-          })
-          .catch((error) => {
-            this.updateDraw({ ...data, status: "error", error: error.message });
-            console.error("Error:", error);
-            this.getNextId();
-          });
       },
       updateDraw(_draw: any) {
         const draw = _get().draw || [];

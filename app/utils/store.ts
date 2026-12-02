@@ -35,10 +35,11 @@ export function createPersistStore<T extends object, M>(
   persistOptions: SecondParam<typeof persist<T & M & MakeUpdater<T>>>,
 ) {
   persistOptions.storage = createJSONStorage(() => indexedDBStorage);
-  const oldOonRehydrateStorage = persistOptions?.onRehydrateStorage;
-  persistOptions.onRehydrateStorage = (state) => {
-    oldOonRehydrateStorage?.(state);
-    return () => state.setHasHydrated(true);
+  const initializeStore = persistOptions.onRehydrateStorage;
+  persistOptions.onRehydrateStorage = () => (state, error) => {
+    if (!state || error) return;
+    state.setHasHydrated(true);
+    initializeStore?.(state);
   };
 
   return create(

@@ -1,358 +1,333 @@
-import VoiceIcon from "@/app/icons/voice.svg";
-import VoiceOffIcon from "@/app/icons/voice-off.svg";
-import PowerIcon from "@/app/icons/power.svg";
-
+import { VoicePrint } from "../voice-print";
+import { useEffect, useRef, useState } from "react";
+import { createBrowserAgentRealtimeHostMediaPort } from "@nimiplatform/kit/features/agent-realtime";
+import { activeScope } from "../../nimi/session";
+import { useChatStore, createMessage, type ChatMessage } from "../../store";
+import { blobDataUrl } from "../../utils/chat";
+import { IconButton } from "../button";
+import VoiceIcon from "../../icons/voice.svg";
+import PowerIcon from "../../icons/power.svg";
 import styles from "./realtime-chat.module.scss";
-import clsx from "clsx";
 
-import { useState, useRef, useEffect } from "react";
-
-import { useChatStore, createMessage, useAppConfig } from "@/app/store";
-
-import { IconButton } from "@/app/components/button";
-
-import {
-  Modality,
-  RTClient,
-  RTInputAudioItem,
-  RTResponse,
-  TurnDetection,
-} from "rt-client";
-import { AudioHandler } from "@/app/lib/audio";
-import { uploadImage } from "@/app/utils/chat";
-import { VoicePrint } from "@/app/components/voice-print";
-
-interface RealtimeChatProps {
-  onClose?: () => void;
-  onStartVoice?: () => void;
-  onPausedVoice?: () => void;
+function wav(frames: Uint8Array[], rate: number, channels: number) {
+  const size = frames.reduce((n, f) => n + f.byteLength, 0);
+  const header = new Uint8Array(44),
+    v = new DataView(header.buffer);
+  const put = (offset: number, s: string) =>
+    header.set(new TextEncoder().encode(s), offset);
+  put(0, "RIFF");
+  v.setUint32(4, size + 36, true);
+  put(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, channels, true);
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * channels * 2, true);
+  v.setUint16(32, channels * 2, true);
+  v.setUint16(34, 16, true);
+  put(36, "data");
+  v.setUint32(40, size, true);
+  return new Blob([header, ...frames.map((f) => Uint8Array.from(f))], {
+    type: "audio/wav",
+  });
 }
-
 export function RealtimeChat({
   onClose,
   onStartVoice,
   onPausedVoice,
-}: RealtimeChatProps) {
-  const chatStore = useChatStore();
-  const session = chatStore.currentSession();
-  const config = useAppConfig();
+}: {
+  onClose?: () => void;
+  onStartVoice?: () => void;
+  onPausedVoice?: () => void;
+}) {
   const [status, setStatus] = useState("");
-  const [isRecording, setIsRecording] = useState(false);
-  const [isConnected, setIsConnected] = useState(false);
-  const [isConnecting, setIsConnecting] = useState(false);
-  const [modality, setModality] = useState("audio");
-  const [useVAD, setUseVAD] = useState(true);
-  const [frequencies, setFrequencies] = useState<Uint8Array | undefined>();
-
-  const clientRef = useRef<RTClient | null>(null);
-  const audioHandlerRef = useRef<AudioHandler | null>(null);
-  const initRef = useRef(false);
-
-  const temperature = config.realtimeConfig.temperature;
-  const apiKey = config.realtimeConfig.apiKey;
-  const model = config.realtimeConfig.model;
-  const azure = config.realtimeConfig.provider === "Azure";
-  const azureEndpoint = config.realtimeConfig.azure.endpoint;
-  const azureDeployment = config.realtimeConfig.azure.deployment;
-  const voice = config.realtimeConfig.voice;
-
-  const handleConnect = async () => {
-    if (isConnecting) return;
-    if (!isConnected) {
-      try {
-        setIsConnecting(true);
-        clientRef.current = azure
-          ? new RTClient(
-              new URL(azureEndpoint),
-              { key: apiKey },
-              { deployment: azureDeployment },
-            )
-          : new RTClient({ key: apiKey }, { model });
-        const modalities: Modality[] =
-          modality === "audio" ? ["text", "audio"] : ["text"];
-        const turnDetection: TurnDetection = useVAD
-          ? { type: "server_vad" }
-          : null;
-        await clientRef.current.configure({
-          instructions: "",
-          voice,
-          input_audio_transcription: { model: "whisper-1" },
-          turn_detection: turnDetection,
-          tools: [],
-          temperature,
-          modalities,
-        });
-        startResponseListener();
-
-        setIsConnected(true);
-        // TODO
-        // try {
-        //   const recentMessages = chatStore.getMessagesWithMemory();
-        //   for (const message of recentMessages) {
-        //     const { role, content } = message;
-        //     if (typeof content === "string") {
-        //       await clientRef.current.sendItem({
-        //         type: "message",
-        //         role: role as any,
-        //         content: [
-        //           {
-        //             type: (role === "assistant" ? "text" : "input_text") as any,
-        //             text: content as string,
-        //           },
-        //         ],
-        //       });
-        //     }
-        //   }
-        //   // await clientRef.current.generateResponse();
-        // } catch (error) {
-        //   console.error("Set message failed:", error);
-        // }
-      } catch (error) {
-        console.error("Connection failed:", error);
-        setStatus("Connection failed");
-      } finally {
-        setIsConnecting(false);
-      }
-    } else {
-      await disconnect();
-    }
-  };
-
-  const disconnect = async () => {
-    if (clientRef.current) {
-      try {
-        await clientRef.current.close();
-        clientRef.current = null;
-        setIsConnected(false);
-      } catch (error) {
-        console.error("Disconnect failed:", error);
-      }
-    }
-  };
-
-  const startResponseListener = async () => {
-    if (!clientRef.current) return;
-
+  const [recording, setRecording] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [automatic, setAutomatic] = useState(true);
+  const [connected, setConnected] = useState(false);
+  const [levels, setLevels] = useState<Uint8Array>();
+  const captureActions = useRef<{
+    begin: () => Promise<void>;
+    end: () => Promise<void>;
+  } | null>(null);
+  const life = useRef<AbortController | null>(null);
+  const stop = () => life.current?.abort();
+  useEffect(() => stop, []);
+  async function start() {
+    setBusy(true);
+    setStatus("");
+    const local = new AbortController();
+    life.current = local;
+    let cleanup: (() => Promise<void>) | undefined;
     try {
-      for await (const serverEvent of clientRef.current.events()) {
-        if (serverEvent.type === "response") {
-          await handleResponse(serverEvent);
-        } else if (serverEvent.type === "input_audio") {
-          await handleInputAudio(serverEvent);
-        }
-      }
-    } catch (error) {
-      if (clientRef.current) {
-        console.error("Response iteration error:", error);
-      }
-    }
-  };
-
-  const handleResponse = async (response: RTResponse) => {
-    for await (const item of response) {
-      if (item.type === "message" && item.role === "assistant") {
-        const botMessage = createMessage({
-          role: item.role,
-          content: "",
+      const scope = activeScope(),
+        signal = AbortSignal.any([scope.signal, local.signal]);
+      const ai = scope.client.ai.realtime;
+      const store = useChatStore.getState(),
+        conversation = store.currentSession();
+      const append = (m: ChatMessage) => {
+        signal.throwIfAborted();
+        store.updateTargetSession(conversation, (s) => {
+          s.messages = s.messages.concat(m);
         });
-        // add bot message first
-        chatStore.updateTargetSession(session, (session) => {
-          session.messages = session.messages.concat([botMessage]);
-        });
-        let hasAudio = false;
-        for await (const content of item) {
-          if (content.type === "text") {
-            for await (const text of content.textChunks()) {
-              botMessage.content += text;
-            }
-          } else if (content.type === "audio") {
-            const textTask = async () => {
-              for await (const text of content.transcriptChunks()) {
-                botMessage.content += text;
-              }
-            };
-            const audioTask = async () => {
-              audioHandlerRef.current?.startStreamingPlayback();
-              for await (const audio of content.audioChunks()) {
-                hasAudio = true;
-                audioHandlerRef.current?.playChunk(audio);
-              }
-            };
-            await Promise.all([textTask(), audioTask()]);
-          }
-          // update message.content
-          chatStore.updateTargetSession(session, (session) => {
-            session.messages = session.messages.concat();
-          });
-        }
-        if (hasAudio) {
-          // upload audio get audio_url
-          const blob = audioHandlerRef.current?.savePlayFile();
-          uploadImage(blob!).then((audio_url) => {
-            botMessage.audio_url = audio_url;
-            // update text and audio_url
-            chatStore.updateTargetSession(session, (session) => {
-              session.messages = session.messages.concat();
-            });
-          });
-        }
-      }
-    }
-  };
-
-  const handleInputAudio = async (item: RTInputAudioItem) => {
-    await item.waitForCompletion();
-    if (item.transcription) {
-      const userMessage = createMessage({
-        role: "user",
-        content: item.transcription,
-      });
-      chatStore.updateTargetSession(session, (session) => {
-        session.messages = session.messages.concat([userMessage]);
-      });
-      // save input audio_url, and update session
-      const { audioStartMillis, audioEndMillis } = item;
-      // upload audio get audio_url
-      const blob = audioHandlerRef.current?.saveRecordFile(
-        audioStartMillis,
-        audioEndMillis,
-      );
-      uploadImage(blob!).then((audio_url) => {
-        userMessage.audio_url = audio_url;
-        chatStore.updateTargetSession(session, (session) => {
-          session.messages = session.messages.concat();
-        });
-      });
-    }
-    // stop streaming play after get input audio.
-    audioHandlerRef.current?.stopStreamingPlayback();
-  };
-
-  const toggleRecording = async () => {
-    if (!isRecording && clientRef.current) {
-      try {
-        if (!audioHandlerRef.current) {
-          audioHandlerRef.current = new AudioHandler();
-          await audioHandlerRef.current.initialize();
-        }
-        await audioHandlerRef.current.startRecording(async (chunk) => {
-          await clientRef.current?.sendAudio(chunk);
-        });
-        setIsRecording(true);
-      } catch (error) {
-        console.error("Failed to start recording:", error);
-      }
-    } else if (audioHandlerRef.current) {
-      try {
-        audioHandlerRef.current.stopRecording();
-        if (!useVAD) {
-          const inputAudio = await clientRef.current?.commitAudio();
-          await handleInputAudio(inputAudio!);
-          await clientRef.current?.generateResponse();
-        }
-        setIsRecording(false);
-      } catch (error) {
-        console.error("Failed to stop recording:", error);
-      }
-    }
-  };
-
-  useEffect(() => {
-    // 防止重复初始化
-    if (initRef.current) return;
-    initRef.current = true;
-
-    const initAudioHandler = async () => {
-      const handler = new AudioHandler();
-      await handler.initialize();
-      audioHandlerRef.current = handler;
-      await handleConnect();
-      await toggleRecording();
-    };
-
-    initAudioHandler().catch((error) => {
-      setStatus(error);
-      console.error(error);
-    });
-
-    return () => {
-      if (isRecording) {
-        toggleRecording();
-      }
-      audioHandlerRef.current?.close().catch(console.error);
-      disconnect();
-    };
-  }, []);
-
-  useEffect(() => {
-    let animationFrameId: number;
-
-    if (isConnected && isRecording) {
-      const animationFrame = () => {
-        if (audioHandlerRef.current) {
-          const freqData = audioHandlerRef.current.getByteFrequencyData();
-          setFrequencies(freqData);
-        }
-        animationFrameId = requestAnimationFrame(animationFrame);
       };
-
-      animationFrameId = requestAnimationFrame(animationFrame);
-    } else {
-      setFrequencies(undefined);
-    }
-
-    return () => {
-      if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
+      const media = createBrowserAgentRealtimeHostMediaPort();
+      const inputAudio = {
+        codec: "pcm-s16le" as const,
+        sampleRateHz: 24000,
+        channelCount: 1 as const,
+        frameDurationMs: 20,
+        maximumFrameBytes: 960,
+      };
+      const opened = await ai.open({
+        inputAudio,
+        audioOutputEnabled: true,
+        turnDetection: automatic ? "server-vad" : "manual",
+        interactionMode: "owner-controlled",
+        initialInstruction: "",
+      });
+      const session = {
+        realtimeSessionId: opened.realtimeSessionId,
+        generation: opened.generation,
+      };
+      let captureStop: (() => Promise<void>) | undefined;
+      let cancelEvents: (() => Promise<void>) | undefined;
+      cleanup = async () => {
+        await Promise.allSettled([
+          captureStop?.(),
+          cancelEvents?.(),
+          media.playback.close(),
+          ai.close(session),
+        ]);
+      };
+      signal.throwIfAborted();
+      const events = await ai.subscribe(session);
+      cancelEvents = () => events.cancel();
+      const closeEvents = () => void events.cancel().catch(() => {});
+      signal.addEventListener("abort", closeEvents, { once: true });
+      const micFrames: Uint8Array[] = [];
+      const begin = async () => {
+        let ids: { inputTrackId: string; utteranceId: string } | undefined;
+        const capture = await media.microphone.beginCapture({
+          format: opened.negotiatedInputAudio,
+          onFrame: async (f) => {
+            signal.throwIfAborted();
+            if (!ids) return;
+            const result = await ai.appendInput({
+              ...session,
+              input: {
+                type: "audio-frame",
+                ...ids,
+                frameSequence: f.frameSequence,
+                frame: f.frame,
+              },
+            });
+            if (!result.ack.ok) throw new Error(result.ack.reasonCode);
+            micFrames.push(f.frame);
+            if (Number(f.frameSequence) % 5 === 0) {
+              const pcm = new DataView(
+                f.frame.buffer,
+                f.frame.byteOffset,
+                f.frame.byteLength,
+              );
+              setLevels(
+                Uint8Array.from({ length: 32 }, (_, index) =>
+                  Math.min(
+                    255,
+                    Math.abs(
+                      pcm.getInt16(
+                        2 * Math.floor((index * f.frame.byteLength) / 64),
+                        true,
+                      ),
+                    ) / 128,
+                  ),
+                ),
+              );
+            }
+          },
+          onCaptureEnded: async (reason) => {
+            setStatus(reason);
+            setRecording(false);
+            captureStop = undefined;
+            onPausedVoice?.();
+          },
+        });
+        if (capture.status !== "ready") throw new Error(capture.status);
+        ids = {
+          inputTrackId: capture.capture.inputTrackId,
+          utteranceId: capture.capture.utteranceId,
+        };
+        captureStop = capture.capture.stop;
+        if (signal.aborted) {
+          await captureStop();
+          signal.throwIfAborted();
+        }
+        setRecording(true);
+        onStartVoice?.();
+      };
+      const end = async () => {
+        await captureStop?.();
+        captureStop = undefined;
+        setRecording(false);
+        setLevels(undefined);
+        onPausedVoice?.();
+        if (!automatic && !signal.aborted) {
+          for (const control of ["commit-input", "start-response"] as const) {
+            const result = await ai.submitOwnerControl({
+              ...session,
+              requestId: crypto.randomUUID(),
+              control,
+            });
+            if (!result.ack.ok) throw new Error(result.ack.reasonCode);
+          }
+        }
+      };
+      captureActions.current = { begin, end };
+      setConnected(true);
+      await begin();
+      setBusy(false);
+      const replies = new Map<
+        string,
+        {
+          message: ChatMessage;
+          frames: Uint8Array[];
+          rate: number;
+          channels: number;
+        }
+      >();
+      const reply = (key: string) => {
+        let r = replies.get(key);
+        if (!r) {
+          r = {
+            message: createMessage({ role: "assistant", content: "" }),
+            frames: [],
+            rate: 24000,
+            channels: 1,
+          };
+          replies.set(key, r);
+          append(r.message);
+        }
+        return r;
+      };
+      try {
+        for await (const { event } of events) {
+          signal.throwIfAborted();
+          if (event.type === "transcript" && event.final) {
+            const frames = micFrames.splice(0);
+            append(
+              createMessage({
+                role: "user",
+                content: event.text,
+                audio_url: frames.length
+                  ? await blobDataUrl(
+                      wav(frames, opened.negotiatedInputAudio.sampleRateHz, 1),
+                    )
+                  : undefined,
+              }),
+            );
+          } else if (event.type === "text-output") {
+            const r = reply(event.requestId);
+            r.message.content = event.final
+              ? event.text
+              : String(r.message.content) + event.text;
+            store.updateTargetSession(conversation, (s) => {
+              s.messages = s.messages.slice();
+            });
+          } else if (event.type === "audio-frame") {
+            const r = reply(event.requestId);
+            r.frames.push(event.frame);
+            r.rate = event.format.sampleRateHz;
+            r.channels = event.format.channelCount;
+            await media.playback.writeAudioFrame(event);
+          } else if (
+            event.type === "output-track" &&
+            event.lifecycle !== "active"
+          )
+            await media.playback.finishOutputTrack({
+              ...event,
+              lifecycle: event.lifecycle,
+            });
+          else if (event.type === "request-terminal") {
+            const r = replies.get(event.requestId);
+            if (r?.frames.length) {
+              const url = await blobDataUrl(wav(r.frames, r.rate, r.channels));
+              signal.throwIfAborted();
+              r.message.audio_url = url;
+              store.updateTargetSession(conversation, (s) => {
+                s.messages = s.messages.slice();
+              });
+            }
+            replies.delete(event.requestId);
+          } else if (
+            event.type === "failure" ||
+            event.type === "session-terminal"
+          ) {
+            setStatus(event.reasonCode);
+            break;
+          }
+        }
+      } finally {
+        signal.removeEventListener("abort", closeEvents);
       }
-    };
-  }, [isConnected, isRecording]);
-
-  // update session params
-  useEffect(() => {
-    clientRef.current?.configure({ voice });
-  }, [voice]);
-  useEffect(() => {
-    clientRef.current?.configure({ temperature });
-  }, [temperature]);
-
-  const handleClose = async () => {
-    onClose?.();
-    if (isRecording) {
-      await toggleRecording();
+    } catch (e) {
+      if (!local.signal.aborted)
+        setStatus(e instanceof Error ? e.message : String(e));
+    } finally {
+      captureActions.current = null;
+      setConnected(false);
+      await cleanup?.();
+      life.current = null;
+      setRecording(false);
+      setBusy(false);
+      onPausedVoice?.();
     }
-    disconnect().catch(console.error);
-  };
-
+  }
+  async function toggleCapture() {
+    if (!captureActions.current) {
+      await start();
+      return;
+    }
+    setBusy(true);
+    try {
+      await (recording
+        ? captureActions.current.end()
+        : captureActions.current.begin());
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className={styles["realtime-chat"]}>
-      <div
-        className={clsx(styles["circle-mic"], {
-          [styles["pulse"]]: isRecording,
-        })}
-      >
-        <VoicePrint frequencies={frequencies} isActive={isRecording} />
+      <div className={styles["circle-mic"]}>
+        <VoicePrint isActive={recording} frequencies={levels} />
       </div>
-
+      <label>
+        <input
+          type="checkbox"
+          checked={automatic}
+          disabled={busy || connected}
+          onChange={(e) => setAutomatic(e.target.checked)}
+        />
+        Automatic turn detection
+      </label>
       <div className={styles["bottom-icons"]}>
-        <div>
-          <IconButton
-            icon={isRecording ? <VoiceIcon /> : <VoiceOffIcon />}
-            onClick={toggleRecording}
-            disabled={!isConnected}
-            shadow
-            bordered
-          />
-        </div>
-        <div className={styles["icon-center"]}>{status}</div>
-        <div>
-          <IconButton
-            icon={<PowerIcon />}
-            onClick={handleClose}
-            shadow
-            bordered
-          />
-        </div>
+        <IconButton
+          icon={<VoiceIcon />}
+          text={recording ? "Stop microphone" : "Start microphone"}
+          onClick={() => void toggleCapture()}
+          disabled={busy}
+        />
+        <span role="status">{status}</span>
+        <IconButton
+          icon={<PowerIcon />}
+          aria="Close voice chat"
+          onClick={() => {
+            stop();
+            onClose?.();
+          }}
+        />
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 import styles from "./sd-panel.module.scss";
 import React from "react";
 import { Select } from "@/app/components/ui-lib";
@@ -15,18 +16,6 @@ export const params = [
     required: true,
   },
   {
-    name: Locale.SdPanel.ModelVersion,
-    value: "model",
-    type: "select",
-    default: "sd3-medium",
-    support: ["sd3"],
-    options: [
-      { name: "SD3 Medium", value: "sd3-medium" },
-      { name: "SD3 Large", value: "sd3-large" },
-      { name: "SD3 Large Turbo", value: "sd3-large-turbo" },
-    ],
-  },
-  {
     name: Locale.SdPanel.NegativePrompt,
     value: "negative_prompt",
     type: "textarea",
@@ -36,8 +25,9 @@ export const params = [
     name: Locale.SdPanel.AspectRatio,
     value: "aspect_ratio",
     type: "select",
-    default: "1:1",
+    default: "",
     options: [
+      { name: "Auto", value: "" },
       { name: "1:1", value: "1:1" },
       { name: "16:9", value: "16:9" },
       { name: "21:9", value: "21:9" },
@@ -53,9 +43,10 @@ export const params = [
     name: Locale.SdPanel.ImageStyle,
     value: "style",
     type: "select",
-    default: "3d-model",
+    default: "",
     support: ["core"],
     options: [
+      { name: "Auto", value: "" },
       { name: Locale.SdPanel.Styles.D3Model, value: "3d-model" },
       { name: Locale.SdPanel.Styles.AnalogFilm, value: "analog-film" },
       { name: Locale.SdPanel.Styles.Anime, value: "anime" },
@@ -82,7 +73,7 @@ export const params = [
     name: "Seed",
     value: "seed",
     type: "number",
-    default: 0,
+    default: "",
     min: 0,
     max: 4294967294,
   },
@@ -99,34 +90,8 @@ export const params = [
   },
 ];
 
-const sdCommonParams = (model: string, data: any) => {
-  return params.filter((item) => {
-    return !(item.support && !item.support.includes(model));
-  });
-};
-
 export const models = [
-  {
-    name: "Stable Image Ultra",
-    value: "ultra",
-    params: (data: any) => sdCommonParams("ultra", data),
-  },
-  {
-    name: "Stable Image Core",
-    value: "core",
-    params: (data: any) => sdCommonParams("core", data),
-  },
-  {
-    name: "Stable Diffusion 3",
-    value: "sd3",
-    params: (data: any) => {
-      return sdCommonParams("sd3", data).filter((item) => {
-        return !(
-          data.model === "sd3-large-turbo" && item.value == "negative_prompt"
-        );
-      });
-    },
-  },
+  { name: "Nimi", value: "image.generate", params: (_data: unknown) => params },
 ];
 
 export function ControlParamItem(props: {
@@ -222,9 +187,14 @@ export function ControlParam(props: {
                   type="number"
                   min={item.min}
                   max={item.max}
-                  value={props.data[item.value] || 0}
+                  value={props.data[item.value] ?? ""}
                   onChange={(e) => {
-                    props.onChange(item.value, parseInt(e.currentTarget.value));
+                    props.onChange(
+                      item.value,
+                      e.currentTarget.value === ""
+                        ? ""
+                        : e.currentTarget.valueAsNumber,
+                    );
                   }}
                 />
               </ControlParamItem>

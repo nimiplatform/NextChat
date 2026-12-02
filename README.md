@@ -1,3 +1,27 @@
+# NextChat for Nimi
+
+This fork keeps the NextChat conversation workspace, prompt masks, chat search, Markdown rendering, drawing history and exports. Text, image generation, read-aloud and live voice use the models selected in Nimi. See [the user guide](NIMI_APP.md) or [中文介绍](NIMI_APP.zh.md).
+
+## Run the development app
+
+Use Node 24 and the pnpm version in `package.json`. Install the dependencies, open a compatible Nimi Home, sign in and enable Developer Mode. Run `pnpm dev` from this directory. For an existing development registration, run `pnpm dev -- --list-registrations` and then `pnpm dev -- --resume <selector>`.
+
+**AI models** opens the editor for the four capabilities. Turn on read-aloud or realtime chat in Settings when needed. The Desktop MCP page can start a local server from its command and arguments. Enable MCP in Settings to include authorized tools in chat.
+
+This checkout consumes complete candidate packages through `pnpm-workspace.yaml`. SDK 0.24.0-rc.17 adds Web realtime sessions and requires a matching Runtime for that carrier. The development archives are kept under `.nimi/local/packages/`. Run `pnpm run typecheck`, `pnpm exec nimi-app check` and `pnpm exec nimi-app test` for author checks. The running App's native window is the interactive acceptance entry.
+
+## Development acceptance
+
+On 2026-12-02, `pnpm dev -- --resume <selector>` reopened the macOS arm64 registration with its conversation and unsent draft. The native window completed streaming chat and automatic titles, a UTF-8 MCP echo round trip, image generation in the drawing workspace and chat, image description, and Markdown export. Read-aloud played audio. A short approved microphone test produced an audio reply and retained 3.52 seconds of input audio. Recognition of the exact spoken phrase remains unconfirmed.
+
+The tested packages were App Tools 0.16.0-rc.32, SDK 0.24.0-rc.17, Kit and macOS native binding 0.24.0-rc.29, and Nimi Coding 0.7.1. The SDK archive was built from the Web realtime change in Nimi commit `f7f6cd375`. Its Runtime and SDK tests cover revocation and separation of peer sessions. The Web ZIP was verified locally. Installed launches, Windows, live Web-to-PC sessions and public admission have separate acceptance.
+
+## Upstream
+
+The upstream NextChat project, documentation and MIT license are preserved in Git at `1d3dc331512929a4b1d3e82354e72acce33b5c7a`.
+
+<details><summary>Upstream README at the fork baseline</summary>
+
 <div align="center">
 
 <a href='https://nextchat.club'>
@@ -481,3 +505,5 @@ If you want to add a new translation, read this [document](./docs/translation.md
 ## LICENSE
 
 [MIT](https://opensource.org/license/mit/)
+
+</details>

@@ -1,13 +1,9 @@
-import OpenAPIClientAxios from "openapi-client-axios";
+import { OpenAPIClientAxios } from "openapi-client-axios";
 import { StoreKey } from "../constant";
 import { nanoid } from "nanoid";
 import { createPersistStore } from "../utils/store";
-import { getClientConfig } from "../config/client";
 import yaml from "js-yaml";
 import { adapter, getOperationId } from "../utils";
-import { useAccessStore } from "./access";
-
-const isApp = getClientConfig()?.isApp !== false;
 
 export type Plugin = {
   id: string;
@@ -49,36 +45,25 @@ export const FunctionToolService = {
       plugin?.authType == "basic"
         ? `Basic ${plugin?.authToken}`
         : plugin?.authType == "bearer"
-        ? `Bearer ${plugin?.authToken}`
-        : plugin?.authToken;
+          ? `Bearer ${plugin?.authToken}`
+          : plugin?.authToken;
     const authLocation = plugin?.authLocation || "header";
     const definition = yaml.load(plugin.content) as any;
     const serverURL = definition?.servers?.[0]?.url;
-    const baseURL = !isApp ? "/api/proxy" : serverURL;
-    const headers: Record<string, string | undefined> = {
-      "X-Base-URL": !isApp ? serverURL : undefined,
-    };
+    const baseURL = serverURL;
+    const headers: Record<string, string | undefined> = {};
     if (authLocation == "header") {
       headers[headerName] = tokenValue;
     }
-    // try using openaiApiKey for Dalle3 Plugin.
-    if (!tokenValue && plugin.id === "dalle3") {
-      const openaiApiKey = useAccessStore.getState().openaiApiKey;
-      if (openaiApiKey) {
-        headers[headerName] = `Bearer ${openaiApiKey}`;
-      }
-    }
     const api = new OpenAPIClientAxios({
-      definition: yaml.load(plugin.content) as any,
+      definition,
       axiosConfigDefaults: {
         adapter: (window.__TAURI__ ? adapter : ["xhr"]) as any,
         baseURL,
         headers,
       },
     });
-    try {
-      api.initSync();
-    } catch (e) {}
+    api.initSync();
     const operations = api.getOperations();
     return (this.tools[plugin.id] = {
       api,
@@ -124,7 +109,20 @@ export const FunctionToolService = {
       }),
       funcs: operations.reduce((s, o) => {
         // @ts-ignore
-        s[getOperationId(o)] = function (args) {
+        s[getOperationId(o)] = async function (args, signal: AbortSignal) {
+          if (plugin.id === "dalle3") {
+            const { generateImage } = await import("../nimi/generation");
+            const { blobDataUrl } = await import("../utils/chat");
+            const image = await generateImage(
+              { prompt: String(args.prompt), aspect_ratio: args.aspect_ratio },
+              signal,
+            );
+            signal.throwIfAborted();
+            return {
+              data: { generated: true },
+              generatedImage: await blobDataUrl(image),
+            };
+          }
           const parameters: Record<string, any> = {};
           if (o.parameters instanceof Array) {
             o.parameters.forEach((p) => {
@@ -140,11 +138,10 @@ export const FunctionToolService = {
             args[headerName] = tokenValue;
           }
           // @ts-ignore if o.operationId is null, then using o.path and o.method
-          return api.client.paths[o.path][o.method](
-            parameters,
-            args,
-            api.axiosConfigDefaults,
-          );
+          return api.client.paths[o.path][o.method](parameters, args, {
+            ...api.axiosConfigDefaults,
+            signal,
+          });
         };
         return s;
       }, {}),
@@ -180,7 +177,6 @@ export const usePluginStore = createPersistStore(
         ...createEmptyPlugin(),
         ...plugin,
         id,
-        builtin: false,
       };
 
       set(() => ({ plugins }));
@@ -236,36 +232,41 @@ export const usePluginStore = createPersistStore(
         return;
       }
 
-      fetch("./plugins.json")
-        .then((res) => res.json())
-        .then((res) => {
-          Promise.all(
-            res.map((item: any) =>
-              // skip get schema
-              state.get(item.id)
-                ? item
-                : fetch(item.schema)
-                    .then((res) => res.text())
-                    .then((content) => ({
-                      ...item,
-                      content,
-                    }))
-                    .catch((e) => item),
-            ),
-          ).then((builtinPlugins: any) => {
-            builtinPlugins
-              .filter((item: any) => item?.content)
-              .forEach((item: any) => {
-                const plugin = state.create(item);
-                state.updatePlugin(plugin.id, (plugin) => {
-                  const tool = FunctionToolService.add(plugin, true);
-                  plugin.title = tool.api.definition.info.title;
-                  plugin.version = tool.api.definition.info.version;
-                  plugin.builtin = true;
-                });
+      void import("../plugins.json").then(async ({ default: catalog }) => {
+        await Promise.all(
+          catalog.map(async (item) => {
+            const existing = state.get(item.id);
+            if (existing?.title && !item.definition) return;
+            try {
+              let content = existing?.content;
+              if (item.definition) content = JSON.stringify(item.definition);
+              else if (!content && item.schema) {
+                const response = await fetch(item.schema);
+                if (!response.ok)
+                  throw new Error("Schema download failed: " + response.status);
+                content = await response.text();
+              }
+              if (!content) return;
+              const schema = yaml.load(content) as {
+                info: { title: string; version: string };
+              };
+              state.create({
+                id: item.id,
+                content,
+                title: schema.info.title,
+                version: schema.info.version,
+                builtin: true,
               });
-          });
-        });
+            } catch (e) {
+              console.warn(
+                "NextChat could not load the plugin",
+                item.id,
+                String(e),
+              );
+            }
+          }),
+        );
+      });
     },
   },
 );

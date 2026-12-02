@@ -1,0 +1,8 @@
+app_id: io.github.nimiplatform.nextchat
+display_name: NextChat
+version: 2.16.1
+npm_package_name: nextchat
+cargo_package_name: nextchat-shell
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.nextchat
+package_author: Yidadaa and NextChat contributors
+identity_role: scaffold-generated-authoring-input

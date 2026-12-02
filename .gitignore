@@ -49,3 +49,12 @@ masks.json
 
 # mcp config
 app/mcp/mcp_config.json
+
+.nimi/local/
+dist-electron/
+dist-electron-package/
+dist-web/
+dist/
+app/masks/builtin.generated.json
+nimi-web-*.zip
+*.tsbuildinfo
