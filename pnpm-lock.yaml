@@ -6,10 +6,11 @@ settings:
 
 overrides:
   lint-staged>yaml: ^2.2.2
-  '@nimiplatform/sdk': file:./.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.17.tgz
-  '@nimiplatform/kit': file:./.nimi/local/packages/nimiplatform-kit-0.24.0-rc.29.tgz
-  '@nimiplatform/kit-protected-local-darwin-arm64': file:./.nimi/local/packages/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.29.tgz
-  '@nimiplatform/app-tools': file:./.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.32.tgz
+  '@nimiplatform/sdk': file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-sdk-0.24.0-rc.20.tgz
+  '@nimiplatform/app-shell': file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-shell-0.24.0-rc.32.tgz
+  '@nimiplatform/kit': file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-0.24.0-rc.32.tgz
+  '@nimiplatform/app-tools': file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-tools-0.16.0-rc.37.tgz
+  '@nimiplatform/kit-protected-local-win32-x64': file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-protected-local-win32-x64-0.24.0-rc.32.tgz
 
 importers:
 
@@ -27,12 +28,15 @@ importers:
       '@next/third-parties':
         specifier: ^14.1.0
         version: 14.2.35(next@14.2.35(@babel/core@7.29.16)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)
+      '@nimiplatform/app-shell':
+        specifier: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-shell-0.24.0-rc.32.tgz
+        version: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-shell-0.24.0-rc.32.tgz(@grpc/grpc-js@1.14.7)
       '@nimiplatform/kit':
-        specifier: file:.nimi/local/packages/nimiplatform-kit-0.24.0-rc.29.tgz
-        version: file:.nimi/local/packages/nimiplatform-kit-0.24.0-rc.29.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(electron@45.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-0.24.0-rc.32.tgz
+        version: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-0.24.0-rc.32.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(electron@45.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@nimiplatform/sdk':
-        specifier: file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.17.tgz
-        version: file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.17.tgz(@grpc/grpc-js@1.14.7)
+        specifier: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-sdk-0.24.0-rc.20.tgz
+        version: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-sdk-0.24.0-rc.20.tgz(@grpc/grpc-js@1.14.7)
       '@svgr/webpack':
         specifier: ^6.5.1
         version: 6.5.1
@@ -143,8 +147,8 @@ importers:
         specifier: ^29.7.0
         version: 29.7.0
       '@nimiplatform/app-tools':
-        specifier: file:.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.32.tgz
-        version: file:.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.32.tgz(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+        specifier: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-tools-0.16.0-rc.37.tgz
+        version: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-tools-0.16.0-rc.37.tgz(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
       '@nimiplatform/nimi-coding':
         specifier: 0.7.1
         version: 0.7.1
@@ -154,12 +158,6 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-      '@tauri-apps/api':
-        specifier: ^2.1.1
-        version: 2.13.0
-      '@tauri-apps/cli':
-        specifier: 1.5.11
-        version: 1.5.11
       '@testing-library/dom':
         specifier: ^10.4.0
         version: 10.4.2
@@ -1450,9 +1448,24 @@ packages:
       next: ^13.0.0 || ^14.0.0
       react: ^18.2.0
 
-  '@nimiplatform/app-tools@file:.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.32.tgz':
-    resolution: {integrity: sha512-imepe82BdTic/YO4AOwMW9qStKemCGI+FAK/QeY8IxOGZoTMMNC7gNI/nlpwNeSBC6RH+tmwrqdJdDhyFf3MQg==, tarball: file:.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.32.tgz}
-    version: 0.16.0-rc.32
+  '@nimiplatform/app-shell@file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-shell-0.24.0-rc.32.tgz':
+    resolution: {integrity: sha512-Fy0WJK79hLFVrmSKx2Rx5Efu61t9IKtUZn8rStiRU3Ge8jbgsReyrDlORsglhoOD7vDWHVPZ40VYqARybYRXng==, tarball: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-shell-0.24.0-rc.32.tgz}
+    version: 0.24.0-rc.32
+    peerDependencies:
+      '@capacitor/app': ^8.0.0
+      '@capacitor/browser': ^8.0.0
+      '@capacitor/core': ^8.0.0
+    peerDependenciesMeta:
+      '@capacitor/app':
+        optional: true
+      '@capacitor/browser':
+        optional: true
+      '@capacitor/core':
+        optional: true
+
+  '@nimiplatform/app-tools@file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-tools-0.16.0-rc.37.tgz':
+    resolution: {integrity: sha512-3NgGnqQqjSIqzFm3Au3BW4KyO/iPOVpb64uM5Ddn7oO/mncdNJe0PeG2l5ZYwduAvQIUIfBied1tNnRLAhsTZg==, tarball: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-tools-0.16.0-rc.37.tgz}
+    version: 0.16.0-rc.37
     engines: {node: '>=24.22.3 <25.0.0'}
     hasBin: true
     peerDependencies:
@@ -1461,32 +1474,28 @@ packages:
       vite:
         optional: true
 
-  '@nimiplatform/kit-protected-local-darwin-arm64@file:.nimi/local/packages/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.29.tgz':
-    resolution: {integrity: sha512-MH4vD2XzMS4Sue6MWWJKhXxcWANhVLuCjBK6Fao2kRluGLxvBVwbjWhEIYB80+jEKaewJYq0hwbkCvlsTWOWsQ==, tarball: file:.nimi/local/packages/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.29.tgz}
-    version: 0.24.0-rc.29
+  '@nimiplatform/kit-protected-local-darwin-arm64@0.24.0-rc.32':
+    resolution: {integrity: sha512-s9N3h7eX7YJ5HUmoSoPNtv83GXiOjeC7wooT7posGrOpglk9trHfDS6Eu+YQpZrnjq/DgvTi/9Bbf5gBG0S7kQ==}
     engines: {node: ^22.23.4 || ^24.22.1 || ^26.12.1}
     cpu: [arm64]
     os: [darwin]
 
-  '@nimiplatform/kit@file:.nimi/local/packages/nimiplatform-kit-0.24.0-rc.29.tgz':
-    resolution: {integrity: sha512-9/ZitnneijR+NvosPy+WDrwkkgsU6jw2JFh9iO7vPPNVErLCKtAhmDzbAqmuSxvdBTh4wkdfszSgpagzskUwZw==, tarball: file:.nimi/local/packages/nimiplatform-kit-0.24.0-rc.29.tgz}
-    version: 0.24.0-rc.29
+  '@nimiplatform/kit-protected-local-win32-x64@file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-protected-local-win32-x64-0.24.0-rc.32.tgz':
+    resolution: {integrity: sha512-hOwBjOU+DwClkwUx2DI+DTXtCYLSZBFO34MQLLl0SVw6lj86qScuzljMy6smuWGMiIvVglsi0mEU9LULLzU7Gg==, tarball: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-protected-local-win32-x64-0.24.0-rc.32.tgz}
+    version: 0.24.0-rc.32
+    cpu: [x64]
+    os: [win32]
+
+  '@nimiplatform/kit@file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-0.24.0-rc.32.tgz':
+    resolution: {integrity: sha512-oh4E2f4tFbyLtH6c2XRF427SRJtSoRdc2vfGtxVEbl8joBzazqYghnAyt1C5GEwAyl/lUepsipIvBNk3DD/H6Q==, tarball: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-0.24.0-rc.32.tgz}
+    version: 0.24.0-rc.32
     peerDependencies:
-      '@capacitor/app': ^8.0.0
-      '@capacitor/browser': ^8.0.0
-      '@capacitor/core': ^8.0.0
       electron: ^45.4.1
       react: ^19.0.0
       react-dom: ^19.0.0
       react-i18next: ^17.0.0
       sharp: 0.35.5
     peerDependenciesMeta:
-      '@capacitor/app':
-        optional: true
-      '@capacitor/browser':
-        optional: true
-      '@capacitor/core':
-        optional: true
       electron:
         optional: true
       react:
@@ -1503,9 +1512,9 @@ packages:
     engines: {node: '>=24.0.0', pnpm: '>=10.0.0'}
     hasBin: true
 
-  '@nimiplatform/sdk@file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.17.tgz':
-    resolution: {integrity: sha512-X4X2w0AN6SE8io4VPTeReKSHqCYPV4um+b5jd5WWgaaxVNzHezZwtS+Y2VxWoAtr/P7irtFDx4BIBVxgpst9Jw==, tarball: file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.17.tgz}
-    version: 0.24.0-rc.17
+  '@nimiplatform/sdk@file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-sdk-0.24.0-rc.20.tgz':
+    resolution: {integrity: sha512-qnPv7+zzhpwDOpfSSo1ekWCGJ/+NKJZzCFCvBqGkdl57dBO8GHqMu0jspLKKYwsHhB2Ea2s1NKcfqPSdsLLR4Q==, tarball: file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-sdk-0.24.0-rc.20.tgz}
+    version: 0.24.0-rc.20
     peerDependencies:
       '@grpc/grpc-js': ^1.14.4
     peerDependenciesMeta:
@@ -2341,78 +2350,6 @@ packages:
 
   '@tanstack/virtual-core@3.19.11':
     resolution: {integrity: sha512-/5iHb0RHBvj8Di59FDs4ESNm45jls33aZAi4zccVXZjc/6ZvwQP6nzEYeT6weXjTf9E6/vrp2JhYWRyO+ZP13A==}
-
-  '@tauri-apps/api@2.13.0':
-    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
-
-  '@tauri-apps/cli-darwin-arm64@1.5.11':
-    resolution: {integrity: sha512-2NLSglDb5VfvTbMtmOKWyD+oaL/e8Z/ZZGovHtUFyUSFRabdXc6cZOlcD1BhFvYkHqm+TqGaz5qtPR5UbqDs8A==}
-    engines: {node: '>= 10'}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@tauri-apps/cli-darwin-x64@1.5.11':
-    resolution: {integrity: sha512-/RQllHiJRH2fJOCudtZlaUIjofkHzP3zZgxi71ZUm7Fy80smU5TDfwpwOvB0wSVh0g/ciDjMArCSTo0MRvL+ag==}
-    engines: {node: '>= 10'}
-    cpu: [x64]
-    os: [darwin]
-
-  '@tauri-apps/cli-linux-arm-gnueabihf@1.5.11':
-    resolution: {integrity: sha512-IlBuBPKmMm+a5LLUEK6a21UGr9ZYd6zKuKLq6IGM4tVweQa8Sf2kP2Nqs74dMGIUrLmMs0vuqdURpykQg+z4NQ==}
-    engines: {node: '>= 10'}
-    cpu: [arm]
-    os: [linux]
-
-  '@tauri-apps/cli-linux-arm64-gnu@1.5.11':
-    resolution: {integrity: sha512-w+k1bNHCU/GbmXshtAhyTwqosThUDmCEFLU4Zkin1vl2fuAtQry2RN7thfcJFepblUGL/J7yh3Q/0+BCjtspKQ==}
-    engines: {node: '>= 10'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-
-  '@tauri-apps/cli-linux-arm64-musl@1.5.11':
-    resolution: {integrity: sha512-PN6/dl+OfYQ/qrAy4HRAfksJ2AyWQYn2IA/2Wwpaa7SDRz2+hzwTQkvajuvy0sQ5L2WCG7ymFYRYMbpC6Hk9Pg==}
-    engines: {node: '>= 10'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [musl]
-
-  '@tauri-apps/cli-linux-x64-gnu@1.5.11':
-    resolution: {integrity: sha512-MTVXLi89Nj7Apcvjezw92m7ZqIDKT5SFKZtVPCg6RoLUBTzko/BQoXYIRWmdoz2pgkHDUHgO2OMJ8oKzzddXbw==}
-    engines: {node: '>= 10'}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
-
-  '@tauri-apps/cli-linux-x64-musl@1.5.11':
-    resolution: {integrity: sha512-kwzAjqFpz7rvTs7WGZLy/a5nS5t15QKr3E9FG95MNF0exTl3d29YoAUAe1Mn0mOSrTJ9Z+vYYAcI/QdcsGBP+w==}
-    engines: {node: '>= 10'}
-    cpu: [x64]
-    os: [linux]
-    libc: [musl]
-
-  '@tauri-apps/cli-win32-arm64-msvc@1.5.11':
-    resolution: {integrity: sha512-L+5NZ/rHrSUrMxjj6YpFYCXp6wHnq8c8SfDTBOX8dO8x+5283/vftb4vvuGIsLS4UwUFXFnLt3XQr44n84E67Q==}
-    engines: {node: '>= 10'}
-    cpu: [arm64]
-    os: [win32]
-
-  '@tauri-apps/cli-win32-ia32-msvc@1.5.11':
-    resolution: {integrity: sha512-oVlD9IVewrY0lZzTdb71kNXkjdgMqFq+ohb67YsJb4Rf7o8A9DTlFds1XLCe3joqLMm4M+gvBKD7YnGIdxQ9vA==}
-    engines: {node: '>= 10'}
-    cpu: [ia32]
-    os: [win32]
-
-  '@tauri-apps/cli-win32-x64-msvc@1.5.11':
-    resolution: {integrity: sha512-1CexcqUFCis5ypUIMOKllxUBrna09McbftWENgvVXMfA+SP+yPDPAVb8fIvUcdTIwR/yHJwcIucmTB4anww4vg==}
-    engines: {node: '>= 10'}
-    cpu: [x64]
-    os: [win32]
-
-  '@tauri-apps/cli@1.5.11':
-    resolution: {integrity: sha512-B475D7phZrq5sZ3kDABH4g2mEoUIHtnIO+r4ZGAAfsjMbZCwXxR/jlMGTEL+VO3YzjpF7gQe38IzB4vLBbVppw==}
-    engines: {node: '>= 10'}
-    hasBin: true
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -8213,7 +8150,13 @@ snapshots:
       react: 19.3.1
       third-party-capital: 1.0.20
 
-  '@nimiplatform/app-tools@file:.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.32.tgz(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))':
+  '@nimiplatform/app-shell@file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-shell-0.24.0-rc.32.tgz(@grpc/grpc-js@1.14.7)':
+    dependencies:
+      '@nimiplatform/sdk': file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-sdk-0.24.0-rc.20.tgz(@grpc/grpc-js@1.14.7)
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+
+  '@nimiplatform/app-tools@file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-tools-0.16.0-rc.37.tgz(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@napi-rs/image': 1.16.0
       pngjs: 7.0.0
@@ -8223,13 +8166,16 @@ snapshots:
     optionalDependencies:
       vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@nimiplatform/kit-protected-local-darwin-arm64@file:.nimi/local/packages/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.29.tgz':
+  '@nimiplatform/kit-protected-local-darwin-arm64@0.24.0-rc.32':
     optional: true
 
-  '@nimiplatform/kit@file:.nimi/local/packages/nimiplatform-kit-0.24.0-rc.29.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(electron@45.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@nimiplatform/kit-protected-local-win32-x64@file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-protected-local-win32-x64-0.24.0-rc.32.tgz':
+    optional: true
+
+  '@nimiplatform/kit@file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-0.24.0-rc.32.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(electron@45.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@grpc/grpc-js': 1.14.7
-      '@nimiplatform/sdk': file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.17.tgz(@grpc/grpc-js@1.14.7)
+      '@nimiplatform/sdk': file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-sdk-0.24.0-rc.20.tgz(@grpc/grpc-js@1.14.7)
       '@radix-ui/react-avatar': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-dialog': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-popover': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8250,7 +8196,8 @@ snapshots:
       three: 0.187.0
       wlipsync: 1.3.1
     optionalDependencies:
-      '@nimiplatform/kit-protected-local-darwin-arm64': file:.nimi/local/packages/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.29.tgz
+      '@nimiplatform/kit-protected-local-darwin-arm64': 0.24.0-rc.32
+      '@nimiplatform/kit-protected-local-win32-x64': file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-protected-local-win32-x64-0.24.0-rc.32.tgz
       electron: 45.5.0
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -8265,7 +8212,7 @@ snapshots:
       typescript: 5.9.3
       yaml: 2.9.1
 
-  '@nimiplatform/sdk@file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.17.tgz(@grpc/grpc-js@1.14.7)':
+  '@nimiplatform/sdk@file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-sdk-0.24.0-rc.20.tgz(@grpc/grpc-js@1.14.7)':
     dependencies:
       '@protobuf-ts/runtime': 2.11.1
     optionalDependencies:
@@ -8999,51 +8946,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@tanstack/virtual-core@3.19.11': {}
-
-  '@tauri-apps/api@2.13.0': {}
-
-  '@tauri-apps/cli-darwin-arm64@1.5.11':
-    optional: true
-
-  '@tauri-apps/cli-darwin-x64@1.5.11':
-    optional: true
-
-  '@tauri-apps/cli-linux-arm-gnueabihf@1.5.11':
-    optional: true
-
-  '@tauri-apps/cli-linux-arm64-gnu@1.5.11':
-    optional: true
-
-  '@tauri-apps/cli-linux-arm64-musl@1.5.11':
-    optional: true
-
-  '@tauri-apps/cli-linux-x64-gnu@1.5.11':
-    optional: true
-
-  '@tauri-apps/cli-linux-x64-musl@1.5.11':
-    optional: true
-
-  '@tauri-apps/cli-win32-arm64-msvc@1.5.11':
-    optional: true
-
-  '@tauri-apps/cli-win32-ia32-msvc@1.5.11':
-    optional: true
-
-  '@tauri-apps/cli-win32-x64-msvc@1.5.11':
-    optional: true
-
-  '@tauri-apps/cli@1.5.11':
-    optionalDependencies:
-      '@tauri-apps/cli-darwin-arm64': 1.5.11
-      '@tauri-apps/cli-darwin-x64': 1.5.11
-      '@tauri-apps/cli-linux-arm-gnueabihf': 1.5.11
-      '@tauri-apps/cli-linux-arm64-gnu': 1.5.11
-      '@tauri-apps/cli-linux-arm64-musl': 1.5.11
-      '@tauri-apps/cli-linux-x64-gnu': 1.5.11
-      '@tauri-apps/cli-linux-x64-musl': 1.5.11
-      '@tauri-apps/cli-win32-arm64-msvc': 1.5.11
-      '@tauri-apps/cli-win32-ia32-msvc': 1.5.11
-      '@tauri-apps/cli-win32-x64-msvc': 1.5.11
 
   '@testing-library/dom@10.4.2':
     dependencies:
