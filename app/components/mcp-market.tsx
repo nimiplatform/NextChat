@@ -11,13 +11,13 @@ import EyeIcon from "../icons/eye.svg";
 import GithubIcon from "../icons/github.svg";
 import { List, ListItem, Modal, showToast } from "./ui-lib";
 import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { McpAvailabilityContext } from "../mcp/availability";
 import {
   addMcpServer,
   getClientsStatus,
   getClientTools,
   getMcpConfigFromFile,
-  isMcpEnabled,
   pauseMcpServer,
   restartAllClients,
   resumeMcpServer,
@@ -47,7 +47,7 @@ export function McpMarketPage() {
   const desktop = isDesktopSession();
   const zh = navigator.language.startsWith("zh");
 
-  const [mcpEnabled, setMcpEnabled] = useState(false);
+  const mcpEnabled = useContext(McpAvailabilityContext);
   const [searchText, setSearchText] = useState("");
   const [userConfig, setUserConfig] = useState<Record<string, any>>({});
   const [editingServerId, setEditingServerId] = useState<string | undefined>();
@@ -70,17 +70,9 @@ export function McpMarketPage() {
     {},
   );
 
-  // 检查 MCP 是否启用
   useEffect(() => {
-    const checkMcpStatus = async () => {
-      const enabled = await isMcpEnabled();
-      setMcpEnabled(enabled);
-      if (!enabled) {
-        navigate(Path.Home);
-      }
-    };
-    checkMcpStatus();
-  }, [navigate]);
+    if (mcpEnabled === false) navigate(Path.Home);
+  }, [mcpEnabled, navigate]);
 
   // 添加状态轮询
   useEffect(() => {

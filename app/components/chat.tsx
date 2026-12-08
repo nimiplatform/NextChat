@@ -104,7 +104,8 @@ import { synthesize } from "../nimi/generation";
 import { isEmpty } from "lodash-es";
 import { RealtimeChat } from "@/app/components/realtime-chat";
 import clsx from "clsx";
-import { getAvailableClientsCount, isMcpEnabled } from "../mcp/actions";
+import { getAvailableClientsCount } from "../mcp/actions";
+import { McpAvailabilityContext } from "../mcp/availability";
 
 const localStorage = safeLocalStorage();
 
@@ -118,19 +119,17 @@ const MCPAction = () => {
   const navigate = useNavigate();
 
   const [count, setCount] = useState<number>(0);
-  const [mcpEnabled, setMcpEnabled] = useState(false);
+  const mcpEnabled = useContext(McpAvailabilityContext);
 
   useEffect(() => {
-    const checkMcpStatus = async () => {
-      const enabled = await isMcpEnabled();
-      setMcpEnabled(enabled);
-      if (enabled) {
-        const count = await getAvailableClientsCount();
-        setCount(count);
-      }
-    };
-    checkMcpStatus();
-  }, []);
+    if (!mcpEnabled) return;
+    let active = true;
+    void getAvailableClientsCount().then(
+      (value) => { if (active) setCount(value); },
+      () => { if (active) setCount(0); },
+    );
+    return () => { active = false; };
+  }, [mcpEnabled]);
 
   if (!mcpEnabled) return null;
 

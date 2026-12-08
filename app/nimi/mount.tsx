@@ -8,6 +8,7 @@ import {
   type NimiShellElement,
 } from "@nimiplatform/app-shell";
 import { ChatModelContext } from "./chat-model";
+import { McpAvailabilityContext, useMcpAvailability } from "../mcp/availability";
 import { NEXTCHAT_SLOT_IDS } from "./slots";
 import "./kit.css";
 import "../styles/globals.scss";
@@ -91,6 +92,7 @@ function useNimiShellState() {
 
 function Workspace({ platform }: { platform: "desktop" | "web" }) {
   const { shell, snapshot, scope, slotVersion } = useNimiShellState();
+  const mcpEnabled = useMcpAvailability(scope);
   const [model, setModel] = useState<
     "checking" | "missing" | "blocked" | "ready" | "unavailable"
   >("checking");
@@ -156,7 +158,9 @@ function Workspace({ platform }: { platform: "desktop" | "web" }) {
                     ),
                 }}
               >
-                <Home />
+                <McpAvailabilityContext.Provider value={mcpEnabled}>
+                  <Home />
+                </McpAvailabilityContext.Provider>
               </ChatModelContext.Provider>
             </Suspense>
           </div>

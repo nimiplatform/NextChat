@@ -1,4 +1,5 @@
 import { activeScope, isDesktopSession } from "../nimi/session";
+import type { NimiAppScope } from "@nimiplatform/app-shell";
 import type { ServerConfig, McpRequestMessage } from "./types";
 type Server = {
   id: string;
@@ -11,8 +12,7 @@ type Server = {
     inputSchema: Record<string, any>;
   }>;
 };
-async function target() {
-  const scope = activeScope();
+async function target(scope: NimiAppScope = activeScope()) {
   const matches = (await scope.client.integration.listCatalog()).filter(
     (row) => row.integrationId === "nextchat.mcp" && row.available,
   );
@@ -95,8 +95,8 @@ async function servers(optional = true) {
   return (await request<{ servers: Server[] }>("list", {}, undefined, optional))
     .servers;
 }
-export async function isMcpEnabled() {
-  return isDesktopSession() || Boolean((await target()).provider);
+export async function isMcpEnabled(scope: NimiAppScope) {
+  return isDesktopSession() || Boolean((await target(scope)).provider);
 }
 export async function getAvailableClientsCount(_access?: string) {
   return (await servers()).filter((s) => s.status === "active").length;
