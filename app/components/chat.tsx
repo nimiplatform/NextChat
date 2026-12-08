@@ -97,6 +97,8 @@ import { ExportMessageModal } from "./exporter";
 import { getClientConfig } from "../config/client";
 import { MultimodalContent } from "../client/api";
 import { createTTSPlayer } from "../utils/audio";
+import { useContext } from "react";
+import { ChatModelContext } from "../nimi/chat-model";
 import { synthesize } from "../nimi/generation";
 
 import { isEmpty } from "lodash-es";
@@ -777,6 +779,9 @@ export function ShortcutKeyModal(props: { onClose: () => void }) {
 }
 
 function ChatSessionView() {
+  const model = useContext(ChatModelContext);
+  const submitDisabled = model?.state !== "ready";
+  const zh = navigator.language.startsWith("zh");
   type RenderMessage = ChatMessage & { preview?: boolean };
 
   const chatStore = useChatStore();
@@ -903,6 +908,7 @@ function ChatSessionView() {
       matchCommand.invoke();
       return;
     }
+    if (submitDisabled) return;
     setIsLoading(true);
     chatStore
       .onUserInput(userInput, attachImages)
@@ -1004,6 +1010,7 @@ function ChatSessionView() {
   };
 
   const onResend = (message: ChatMessage) => {
+    if (submitDisabled) return;
     // when it is resending a message
     // 1. for a user's message, find the next bot response
     // 2. for a bot's message, find the last user's input
@@ -1757,6 +1764,14 @@ function ChatSessionView() {
                 })}
             </div>
             <div className={styles["chat-input-panel"]}>
+              {model && submitDisabled && <div className="nextchat-model-status" role="status">
+                {model.state === "disconnected" ? (zh ? "连接恢复后可发送，草稿仍可编辑。" : "You can edit your draft while reconnecting.")
+                  : model.state === "checking" ? (zh ? "正在检查文本模型…" : "Checking the text model…")
+                  : <>
+                      {model.state === "missing" ? (zh ? "尚未配置文本模型。" : "Choose a text model to send a message.") : (zh ? "文本模型当前不可用。" : "The text model is unavailable.")}
+                      <button type="button" onClick={model.open}>{zh ? "设置模型" : "Configure model"}</button>
+                    </>}
+              </div>}
               <PromptHints
                 prompts={promptHints}
                 onPromptSelect={onPromptSelect}
@@ -1834,6 +1849,7 @@ function ChatSessionView() {
                   </div>
                 )}
                 <IconButton
+                  disabled={submitDisabled}
                   icon={<SendWhiteIcon />}
                   text={Locale.Chat.Send}
                   className={styles["chat-input-send"]}

@@ -186,6 +186,7 @@ function getOrCreateMeasureDom(id: string, init?: (dom: HTMLElement) => void) {
     dom.style.transform = "translateY(-200vh)";
     dom.style.pointerEvents = "none";
     dom.style.opacity = "0";
+    dom.setAttribute("aria-hidden", "true");
     dom.id = id;
     document.body.appendChild(dom);
     init?.(dom);
@@ -207,6 +208,7 @@ export function autoGrowTextArea(dom: HTMLTextAreaElement) {
   measureDom.style.fontFamily = dom.style.fontFamily;
   const endWithEmptyLine = dom.value.endsWith("\n");
   const height = parseFloat(window.getComputedStyle(measureDom).height);
+  measureDom.textContent = "";
   const singleLineHeight = parseFloat(
     window.getComputedStyle(singleLineDom).height,
   );

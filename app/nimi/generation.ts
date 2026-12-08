@@ -7,6 +7,7 @@ import {
   observeRuntimeSpeechSynthesize,
 } from "@nimiplatform/kit/features/generation/runtime";
 import { activeScope } from "./session";
+import { NEXTCHAT_SLOT_IDS } from "./slots";
 
 async function generate(
   spec: Extract<
@@ -21,13 +22,21 @@ async function generate(
     : scope.signal;
   signal.throwIfAborted();
   const ai = scope.client.ai;
-  const { job } = await ai.scenarioJobs.submit(spec);
+  const selection = {
+    slotId:
+      spec.type === "image-generate"
+        ? NEXTCHAT_SLOT_IDS.image
+        : NEXTCHAT_SLOT_IDS.speech,
+  } as const;
+  const { job } = await ai.scenarioJobs.submit(spec, { selection });
   const observe =
     spec.type === "image-generate"
       ? observeRuntimeImageGenerate
       : observeRuntimeSpeechSynthesize;
   const result = await observe({
-    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(ai) },
+    runtime: {
+      ai: createNimiLocalAppRuntimeScenarioJobClient(ai, { selection }),
+    },
     jobId: job.jobId,
     signal,
     cancelSignal: signal,
@@ -61,13 +70,10 @@ export async function generateImage(
       style: params.style ?? "",
       size: "",
       quality: "",
-      responseFormat: "",
+      outputFormat: params.output_format ?? "",
       ...(params.seed == null || params.seed === ""
         ? {}
         : { seed: Number(params.seed) }),
-      referenceImages: [],
-      referenceImageArtifactId: "",
-      mask: "",
     },
     signal,
   );

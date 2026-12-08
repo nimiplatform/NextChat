@@ -6,6 +6,7 @@ import type {
 } from "@nimiplatform/sdk/app";
 import type { ChatOptions, RequestMessage } from "../client/api";
 import { activeScope } from "./session";
+import { NEXTCHAT_SLOT_IDS } from "./slots";
 import { usePluginStore, type FunctionToolItem } from "../store/plugin";
 import { getAllTools, executeMcpAction } from "../mcp/actions";
 
@@ -20,7 +21,7 @@ async function translateMessage(
     message.content.map(async (p) => {
       if (p.type === "text") return { type: "text" as const, text: p.text! };
       const url = p.image_url!.url;
-      if (/^https?:\/\//.test(url)) return { type: "image-url" as const, url };
+      if (/^https:\/\//.test(url)) return { type: "image-url" as const, url };
       const blob = await (await fetch(url, { signal })).blob();
       if (
         blob.type !== "image/png" &&
@@ -112,6 +113,7 @@ export async function chat(options: ChatOptions) {
       const cfg = options.config;
       stage = "Text generation";
       const stream = await scope.client.ai.text.streamTurn({
+        selection: { slotId: NEXTCHAT_SLOT_IDS.main },
         messages,
         tools,
         temperature: cfg.temperature,

@@ -2,6 +2,7 @@ import { VoicePrint } from "../voice-print";
 import { useEffect, useRef, useState } from "react";
 import { createBrowserAgentRealtimeHostMediaPort } from "@nimiplatform/kit/features/agent-realtime";
 import { activeScope } from "../../nimi/session";
+import { NEXTCHAT_SLOT_IDS } from "../../nimi/slots";
 import { useChatStore, createMessage, type ChatMessage } from "../../store";
 import { blobDataUrl } from "../../utils/chat";
 import { IconButton } from "../button";
@@ -80,6 +81,7 @@ export function RealtimeChat({
         maximumFrameBytes: 960,
       };
       const opened = await ai.open({
+        selection: { slotId: NEXTCHAT_SLOT_IDS.realtime },
         inputAudio,
         audioOutputEnabled: true,
         turnDetection: automatic ? "server-vad" : "manual",

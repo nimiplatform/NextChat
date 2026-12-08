@@ -56,9 +56,11 @@ async function request<T>(
     !provider.permittedOperations.includes("nextchat.mcp." + operation)
   ) {
     if (optional) return { servers: [] } as T;
-    throw new Error(
-      "Open NextChat on your primary computer and enable the MCP integration in Nimi Home.",
-    );
+    const zh = typeof navigator !== "undefined" && navigator.language?.startsWith("zh");
+    if (!provider) throw new Error(zh ? "请在主电脑打开 NextChat 桌面应用。" : "Open NextChat on your primary computer.");
+    throw new Error(zh
+      ? `此应用尚无权限执行 ${operation}。请在 Nimi Home 的集成设置中检查此应用的授权。`
+      : `This app does not have permission to run ${operation}. Check its integration access in Nimi Home.`);
   }
   const signal = abort ? AbortSignal.any([abort, scope.signal]) : scope.signal;
   signal.throwIfAborted();
@@ -89,8 +91,8 @@ async function request<T>(
     throw new Error(call.errorCode || call.status);
   return JSON.parse(call.resultJson) as T;
 }
-async function servers() {
-  return (await request<{ servers: Server[] }>("list", {}, undefined, true))
+async function servers(optional = true) {
+  return (await request<{ servers: Server[] }>("list", {}, undefined, optional))
     .servers;
 }
 export async function isMcpEnabled() {
@@ -124,7 +126,7 @@ const configView = (rows: Server[]) => ({
 export async function getMcpConfigFromFile(_access?: string) {
   return isDesktopSession()
     ? request<{ mcpServers: Record<string, ServerConfig> }>("config", {})
-    : configView(await servers());
+    : configView(await servers(false));
 }
 export async function addMcpServer(
   id: string,

@@ -44,6 +44,8 @@ interface ConfigProperty {
 
 export function McpMarketPage() {
   const navigate = useNavigate();
+  const desktop = isDesktopSession();
+  const zh = navigator.language.startsWith("zh");
 
   const [mcpEnabled, setMcpEnabled] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -52,6 +54,7 @@ export function McpMarketPage() {
   const [tools, setTools] = useState<ListToolsResponse["tools"] | null>(null);
   const [viewingServerId, setViewingServerId] = useState<string | undefined>();
   const [isLoading, setIsLoading] = useState(false);
+  const [listError, setListError] = useState("");
   const [config, setConfig] = useState<McpConfigData>();
   const [clientStatuses, setClientStatuses] = useState<
     Record<string, ServerStatusResponse>
@@ -126,13 +129,14 @@ export function McpMarketPage() {
         setIsLoading(true);
         const config = await getMcpConfigFromFile();
         setConfig(config);
+        setListError("");
 
         // 获取所有客户端的状态
         const statuses = await getClientsStatus();
         setClientStatuses(statuses);
       } catch (error) {
         console.error("Failed to load initial state:", error);
-        showToast("Failed to load initial state");
+        setListError(error instanceof Error ? error.message : "Could not read MCP servers.");
       } finally {
         setIsLoading(false);
       }
@@ -580,7 +584,7 @@ export function McpMarketPage() {
             <div className={styles["mcp-market-actions"]}>
               {isServerAdded(server.id) ? (
                 <>
-                  {server.configurable && (
+                  {desktop && server.configurable && (
                     <IconButton
                       icon={<EditIcon />}
                       text="Configure"
@@ -588,7 +592,7 @@ export function McpMarketPage() {
                       disabled={isLoading}
                     />
                   )}
-                  {checkServerStatus(server.id).status === "paused" ? (
+                  {checkServerStatus(server.id).status === "paused" ? desktop && (
                     <>
                       <IconButton
                         icon={<PlayIcon />}
@@ -617,16 +621,16 @@ export function McpMarketPage() {
                           checkServerStatus(server.id).status === "error"
                         }
                       />
-                      <IconButton
+                      {desktop && <IconButton
                         icon={<StopIcon />}
                         text="Stop"
                         onClick={() => pauseServer(server.id)}
                         disabled={isLoading}
-                      />
+                      />}
                     </>
                   )}
                 </>
-              ) : (
+              ) : desktop && (
                 <IconButton
                   icon={<AddIcon />}
                   text="Add"
@@ -654,7 +658,9 @@ export function McpMarketPage() {
               )}
             </div>
             <div className="window-header-sub-title">
-              {Object.keys(config?.mcpServers ?? {}).length} servers configured
+              {listError || (config
+                ? zh ? `已配置 ${Object.keys(config.mcpServers).length} 个服务器` : `${Object.keys(config.mcpServers).length} servers configured`
+                : zh ? "正在读取服务器…" : "Reading MCP servers…")}
             </div>
           </div>
 
@@ -664,7 +670,7 @@ export function McpMarketPage() {
                 Add local server
               </button>
             )}
-            <div className="window-action-button">
+            {desktop && <div className="window-action-button">
               <IconButton
                 icon={<RestartIcon />}
                 bordered
@@ -672,10 +678,11 @@ export function McpMarketPage() {
                 text="Restart All"
                 disabled={isLoading}
               />
-            </div>
+            </div>}
             <div className="window-action-button">
               <IconButton
                 icon={<CloseIcon />}
+                aria={zh ? "返回" : "Back"}
                 bordered
                 onClick={() => navigate(-1)}
                 disabled={isLoading}
