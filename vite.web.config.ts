@@ -1,13 +1,13 @@
 import { defineConfig, loadEnv, mergeConfig } from 'vite';
 import { nimiAppVitePlugin } from '@nimiplatform/app-tools/vite';
-import base from './vite.config.ts';
+import { baseConfig } from './vite.config.ts';
 
 export default defineConfig(({ command, mode }) => {
   const release = mode === 'web-release';
   if (release && command !== 'build') {
     throw new Error('Hosted Web release configuration requires a build.');
   }
-  return mergeConfig(base, {
+  return mergeConfig(baseConfig, {
     cacheDir: 'node_modules/.vite-nextchat-web',
     optimizeDeps: { entries: ['app/nimi/main.web.tsx'] },
     plugins: [

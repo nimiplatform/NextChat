@@ -3,13 +3,16 @@ import {
   getNimiShell,
 } from "@nimiplatform/app-shell/runtime";
 import { mountNextChat } from "./mount";
-import { NEXTCHAT_DESKTOP_BOOTSTRAP } from "./slots";
 
-if (typeof document !== "undefined" && !document.getElementById("nimi-shell-bootstrap")) {
+if (
+  typeof document !== "undefined"
+  && !document.getElementById("nimi-shell-bootstrap")
+  && typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== "undefined"
+) {
   const script = document.createElement("script");
   script.id = "nimi-shell-bootstrap";
   script.type = "application/json";
-  script.textContent = JSON.stringify(NEXTCHAT_DESKTOP_BOOTSTRAP);
+  script.textContent = JSON.stringify(__NIMI_APP_SHELL_BOOTSTRAP__);
   (document.head ?? document.documentElement).appendChild(script);
 }
 
