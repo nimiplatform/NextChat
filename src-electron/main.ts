@@ -30,7 +30,6 @@ try {
 
 const {
   createNimiElectronAppChromeHost,
-  createNimiElectronAppChromeWindowOptions,
   isAllowedElectronRendererUrl,
   registerNimiElectronAppAssetProtocolScheme,
   registerNimiElectronAppBridge,
@@ -75,15 +74,9 @@ if (process.platform === "win32") {
 }
 const chromeHost = createNimiElectronAppChromeHost({
   metadata: { name: "NextChat", version: "2.16.1" },
+  titleBarStyle: "native",
   allowedRendererUrls,
   app,
-  appCommands: [
-    {
-      id: "app.nimi-account",
-      menu: "file",
-      labels: { en: "Nimi account", zh: "Nimi 账号" },
-    },
-  ],
   menu: {
     buildFromTemplate: (template) =>
       Menu.buildFromTemplate(template as Electron.MenuItemConstructorOptions[]),
@@ -174,7 +167,6 @@ function resetAccountScopedRenderer(): void {
 
 async function createMainWindow(): Promise<void> {
   const window = new BrowserWindow({
-    ...createNimiElectronAppChromeWindowOptions(),
     width: 1180,
     height: 780,
     minWidth: 360,

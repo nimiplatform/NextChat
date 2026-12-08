@@ -200,7 +200,7 @@ export function serveMcp(services: NimiElectronAppBusinessServices) {
         inputSchemaJson: JSON.stringify({ type: "object" }),
         outputSchemaJson: JSON.stringify({ type: "object" }),
         effect: key === "list" ? "read" : "write",
-        supportsCancel: key === "call",
+        supportsCancel: false,
         retryPolicy: "none",
       })),
     });
