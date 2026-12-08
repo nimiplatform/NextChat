@@ -1,12 +1,45 @@
+schema_version: 2
 app_id: io.github.nimiplatform.nextchat
 public_slug: nextchat
-display_name: NextChat
-version: 2.16.1
 profile: standalone
 manifest_role: submitted-input
-app_access: [runtime.consume, integration.provide, integration.consume]
-capability_contract_refs: [text.generate, image.generate, audio.synthesize, realtime.interact]
-required_standardized_feature_refs: []
+carriers:
+  - native
+  - web
+locales:
+  en:
+    display_name: NextChat
+    summary: Chat with AI, reuse prompt masks, generate images and revisit conversations.
+  zh:
+    display_name: NextChat
+    summary: 在同一处保存对话、角色面具和绘画记录。让助手朗读回答，进行实时语音对话，或导出聊天记录，稍后继续。
+surface_tone: auto
+access_mode: auth-required
+app_access:
+  - runtime.consume
+  - integration.provide
+  - integration.consume
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Chat Model
+    description: Primary conversation, prompt mask, and vision chat model.
+    required: true
+  - slot_id: image
+    capability_contract: image.generate
+    label: Image Generation
+    description: Optional model for generating images from prompts or tools.
+    required: false
+  - slot_id: speech
+    capability_contract: audio.synthesize
+    label: Read-Aloud Speech
+    description: Optional speech synthesis model for reading replies aloud.
+    required: false
+  - slot_id: realtime
+    capability_contract: realtime.interact
+    label: Realtime Voice
+    description: Optional realtime voice model for live microphone conversations.
+    required: false
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:1478
@@ -26,8 +59,20 @@ storage_policy:
     - path_pattern: User-selected backup and export destinations
       purpose: Conversation transcripts, images and workspace backups
       expected_size_band: Depends on attached media and conversation length
+build:
+  output_dir: dist-web
+  build_command: pnpm run build:web:release
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/nextchat-shell-win32-x64
+      runtime_entry: payload/nextchat-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/nextchat-shell-darwin-arm64
+      runtime_entry: payload/nextchat-shell.app/Contents/MacOS/nextchat-shell
+      build_command: pnpm run build:electron:production
 metadata:
-  summary: Chat with AI, reuse prompt masks, generate images and revisit conversations.
   author: Yidadaa and NextChat contributors
   icon: public/android-chrome-512x512.png
   release_notes: RELEASE_NOTES.md
@@ -42,9 +87,7 @@ metadata:
     brand: { accent_color: '#2195A8', surface_tone: light }
     locales:
       en:
-        display_name: NextChat
         tagline: Chat with a picture, sketch an idea or think aloud.
-        summary: Keep conversations, prompt masks and drawings in one workspace. Read an answer aloud, talk in real time or export a conversation to revisit it later.
         highlights:
           - id: vision
             title: Ask about an image
@@ -58,9 +101,7 @@ metadata:
             title: Draw and speak
             description: Generate an image, listen to a reply or open a voice conversation with your configured models.
       zh:
-        display_name: NextChat
         tagline: 带图提问，用文字绘图，也可以开口交流。
-        summary: 在同一处保存对话、角色面具和绘画记录。让助手朗读回答，进行实时语音对话，或导出聊天记录，稍后继续。
         introduction_file: NIMI_APP.zh.md
         highlights:
           - id: vision
@@ -79,10 +120,18 @@ metadata:
         default: assets/storefront/capsule.webp
         alt: { en: NextChat beside a watercolor of a celadon teacup, zh: NextChat 图标与水彩青瓷茶杯 }
       hero_banner:
-        default: assets/storefront/hero.webp
+        default: assets/storefront/hero-teacup.webp
         focal_point: { x: 0.70, y: 0.51 }
         alt: { en: Sunlight falling across a teacup drawn in NextChat, zh: NextChat 生成的茶杯画面，阳光落在杯沿 }
       showcase:
+        - id: caption-chat
+          kind: poster
+          default: assets/storefront/caption-chat.png
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          title: { en: Write a photo caption, zh: 为照片写配文 }
+          caption: { en: Ask for a garden caption and read the reply alongside your prompt., zh: 描述雨后的庭院，让助手围绕石阶和落叶写一段配文。 }
+          alt: { en: NextChat showing a Chinese writing prompt and the response about rain-washed steps and fallen leaves, zh: NextChat 对话显示庭院配文请求和描写青石阶、落叶的回答 }
         - id: visual-chat
           kind: poster
           default: assets/storefront/visual-chat.webp
