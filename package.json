@@ -23,6 +23,7 @@
     "prompts": "node scripts/fetch-prompts.mjs",
     "dev:web": "nimi-app dev --platform web",
     "dev:web-renderer": "tsx app/masks/build.ts && vite --config vite.web.config.ts",
+    "build:web": "tsx app/masks/build.ts && vite build --config vite.web.config.ts",
     "build:web:release": "tsx app/masks/build.ts && vite build --config vite.web.config.ts --mode web-release"
   },
   "dependencies": {
