@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { jest } from '@jest/globals';
-import type { NimiAppSession } from '@nimiplatform/kit/core/app-session';
+import type { NimiAppSession } from '@nimiplatform/app-shell';
 import { bindSession } from '../app/nimi/session';
 import { chat } from '../app/nimi/chat';
 
