@@ -58,8 +58,10 @@ function useNimiShellState() {
         }));
       };
       const onState = () => sync(false);
-      const onSlot = () => sync(true);
-      sync(true);
+      const onSlot = (event: CustomEvent<{ slotId: string }>) => {
+        if (event.detail.slotId === NEXTCHAT_SLOT_IDS.main) sync(true);
+      };
+      sync();
       el.addEventListener("nimi:state-change", onState);
       el.addEventListener("nimi:scope-change", onState);
       el.addEventListener("nimi:slot-change", onSlot);
@@ -133,40 +135,24 @@ function Workspace({ platform }: { platform: "desktop" | "web" }) {
     platform === "web" ? Boolean(signedIn && viewKey) : Boolean(scope && viewKey);
 
   return (
-    <div className="nextchat-frame">
-      {(platform === "desktop" || signedIn) && (
-        <div className="nextchat-config-bar">
-          <div className="nextchat-model-pills">
-            <nimi-model-pill slot-id="main" />
-            <nimi-model-pill slot-id="image" />
-            <nimi-model-pill slot-id="speech" />
-            <nimi-model-pill slot-id="realtime" />
-          </div>
-          <nimi-status-pill variant="compact" align="end" />
+    <main className="nextchat-product">
+      {readyForWorkspace && viewKey ? (
+        <div className="nextchat-workspace" key={viewKey}>
+          <Suspense fallback={<p>NextChat…</p>}>
+            <ChatModelContext.Provider
+              value={{
+                state: scope ? model : "disconnected",
+                open: () => shell?.openModelDrawer(NEXTCHAT_SLOT_IDS.main),
+              }}
+            >
+              <McpAvailabilityContext.Provider value={mcpEnabled}>
+                <Home />
+              </McpAvailabilityContext.Provider>
+            </ChatModelContext.Provider>
+          </Suspense>
         </div>
-      )}
-      <main className="nextchat-product">
-        {readyForWorkspace && viewKey ? (
-          <div className="nextchat-workspace" key={viewKey}>
-            <Suspense fallback={<p>NextChat…</p>}>
-              <ChatModelContext.Provider
-                value={{
-                  state: scope ? model : "disconnected",
-                  open: () =>
-                    (shell ?? getNimiShell())?.openModelDrawer(
-                      NEXTCHAT_SLOT_IDS.main,
-                    ),
-                }}
-              >
-                <McpAvailabilityContext.Provider value={mcpEnabled}>
-                  <Home />
-                </McpAvailabilityContext.Provider>
-              </ChatModelContext.Provider>
-            </Suspense>
-          </div>
-        ) : null}
-      </main>
-    </div>
+      ) : null}
+    </main>
   );
 }
 

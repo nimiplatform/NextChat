@@ -4,7 +4,7 @@ Start a conversation, attach an image or pick a prompt mask to give the assistan
 
 ## First conversation
 
-Sign in to Nimi and connect to your computer. In **AI models**, apply your computer’s current local models or choose a text model. Start a new chat, type your question and send it. Image generation, read-aloud and live voice each need a model configured for that task. Image attachments need a text model and loadout that can read images. Live voice needs a compatible realtime model and microphone access. Turn the microphone off to stop capture or close the voice panel to end the session.
+Sign in to Nimi and connect to your computer. Use the **Nimi** button at the edge of the window to choose a chat model. Start a new chat, type your question and send it. Image generation, read-aloud and live voice each need a model configured for that task. For image attachments, select a model that accepts images. Live voice needs a compatible realtime model and microphone access. Turn the microphone off to stop capture or close the voice panel to end the session.
 
 ## Your data
 
