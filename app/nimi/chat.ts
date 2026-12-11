@@ -34,9 +34,10 @@ async function translateMessage(
         "image/png" | "image/jpeg" | "image/webp" | "image/gif";
       const bytes = new Uint8Array(await blob.arrayBuffer());
       signal.throwIfAborted();
-      const { artifactId } = await scope.client.ai.artifacts.upload({
-        bytes,
+      const { artifactId } = await scope.client.ai.artifacts.uploadStream({
+        body: bytes,
         mimeType: blob.type,
+        signal,
       });
       return { type: "artifact-ref" as const, artifactId, mediaType };
     }),

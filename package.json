@@ -31,9 +31,9 @@
     "@hello-pangea/dnd": "^16.5.0",
     "@modelcontextprotocol/sdk": "^1.0.4",
     "@next/third-parties": "^14.1.0",
-    "@nimiplatform/app-shell": "^0.24.0-rc.32",
-    "@nimiplatform/kit": "^0.24.0-rc.32",
-    "@nimiplatform/sdk": "^0.24.0-rc.20",
+    "@nimiplatform/app-shell": "^0.25.0-rc.1",
+    "@nimiplatform/kit": "^0.25.0-rc.2",
+    "@nimiplatform/sdk": "^0.25.0-rc.1",
     "@svgr/webpack": "^6.5.1",
     "@vercel/analytics": "^0.1.11",
     "@vercel/speed-insights": "^1.0.2",
@@ -72,7 +72,7 @@
   "devDependencies": {
     "@electron/packager": "^20.3.0",
     "@jest/globals": "^29.7.0",
-    "@nimiplatform/app-tools": "^0.16.0-rc.37",
+    "@nimiplatform/app-tools": "^0.16.0-rc.43",
     "@nimiplatform/nimi-coding": "0.7.1",
     "@svgr/plugin-jsx": "^8.1.0",
     "@tailwindcss/vite": "^4.3.5",
@@ -90,7 +90,7 @@
     "@vitejs/plugin-react": "^6.2.1",
     "concurrently": "^8.2.2",
     "cross-env": "^7.0.3",
-    "electron": "^45.4.1",
+    "electron": "45.7.0",
     "esbuild": "^0.28.2",
     "eslint": "^8.49.0",
     "eslint-config-next": "13.4.19",
@@ -113,7 +113,10 @@
     "webpack": "^5.88.1",
     "yaml": "^2.9.1"
   },
-  "packageManager": "pnpm@10.34.7",
+  "engines": {
+    "node": ">=24.24.0 <25.0.0"
+  },
+  "packageManager": "pnpm@10.34.9",
   "version": "2.16.1",
   "author": "Yidadaa and NextChat contributors",
   "main": "dist-electron/main.js",

@@ -102,7 +102,7 @@ metadata:
             description: Generate an image, listen to a reply or open a voice conversation with your configured models.
       zh:
         tagline: 带图提问，用文字绘图，也可以开口交流。
-        introduction_file: NIMI_APP.zh.md
+
         highlights:
           - id: vision
             title: 看图提问
