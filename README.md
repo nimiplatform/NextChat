@@ -1,20 +1,14 @@
 # NextChat for Nimi
 
-This fork keeps the NextChat conversation workspace, prompt masks, chat search, Markdown rendering, drawing history and exports. Text, image generation, read-aloud and live voice use the models selected in Nimi. See [the user guide](NIMI_APP.md) or [中文介绍](NIMI_APP.zh.md).
+This fork keeps the NextChat conversation workspace, prompt masks, chat search, Markdown rendering, drawing history and exports. Text, image generation, read-aloud and live voice use the models selected in Nimi. See [the user guide](NIMI_APP.md) or [中文介绍](NIMI_APP.zh-CN.md).
 
 ## Run the development app
 
-Use Node 24 and the pnpm version in `package.json`. Install the dependencies, open a compatible Nimi Home, sign in and enable Developer Mode. Run `pnpm dev` from this directory. For an existing development registration, run `pnpm dev -- --list-registrations` and then `pnpm dev -- --resume <selector>`.
+Use Node.js 24.24.0 or later in the 24.x series and pnpm 10.34.9. Sign in to Nimi Home and enable Developer Mode. Run `pnpm install --frozen-lockfile` followed by `pnpm dev`. For an existing workspace, use `pnpm exec nimi-app dev --list-registrations`, then `pnpm exec nimi-app dev --resume <selector>`.
 
-**AI models** opens the editor for the four capabilities. Turn on read-aloud or realtime chat in Settings when needed. The Desktop MCP page can start a local server from its command and arguments. Enable MCP in Settings to include authorized tools in chat.
+Choose models from the Nimi button at the edge of the window. Enable read-aloud and live conversation in NextChat settings as needed. To use local tools, start a server from the desktop MCP page and enable MCP for the chat.
 
-This checkout consumes complete candidate packages through `pnpm-workspace.yaml`. SDK 0.24.0-rc.17 adds Web realtime sessions and requires a matching Runtime for that carrier. The development archives are kept under `.nimi/local/packages/`. Run `pnpm run typecheck`, `pnpm exec nimi-app check` and `pnpm exec nimi-app test` for author checks. The running App's native window is the interactive acceptance entry.
-
-## Development acceptance
-
-On 2026-12-02, `pnpm dev -- --resume <selector>` reopened the macOS arm64 registration with its conversation and unsent draft. The native window completed streaming chat and automatic titles, a UTF-8 MCP echo round trip, image generation in the drawing workspace and chat, image description, and Markdown export. Read-aloud played audio. A short approved microphone test produced an audio reply and retained 3.52 seconds of input audio. Recognition of the exact spoken phrase remains unconfirmed.
-
-The tested packages were App Tools 0.16.0-rc.32, SDK 0.24.0-rc.17, Kit and macOS native binding 0.24.0-rc.29, and Nimi Coding 0.7.1. The SDK archive was built from the Web realtime change in Nimi commit `f7f6cd375`. Its Runtime and SDK tests cover revocation and separation of peer sessions. The Web ZIP was verified locally. Installed launches, Windows, live Web-to-PC sessions and public admission have separate acceptance.
+Use `pnpm dev:web` for browser development. Run `pnpm typecheck`, `pnpm exec nimi-app check` and `pnpm test` before packaging.
 
 ## Upstream
 
