@@ -10,6 +10,7 @@ import {
 import { ChatModelContext } from "./chat-model";
 import { McpAvailabilityContext, useMcpAvailability } from "../mcp/availability";
 import { NEXTCHAT_SLOT_IDS } from "./slots";
+import { admittedWorkspace, bindWorkspace } from "./workspace";
 import "./kit.css";
 import "../styles/globals.scss";
 import "../styles/markdown.scss";
@@ -124,25 +125,29 @@ function Workspace({ platform }: { platform: "desktop" | "web" }) {
     };
   }, [scope, slotVersion]);
 
-  const signedIn = snapshot.identity.status === "signed-in";
-  const viewKey =
-    snapshot.webView?.viewKey ??
-    (snapshot.identity.status === "signed-in"
-      ? snapshot.identity.viewKey
-      : scope?.viewKey) ??
-    null;
-  const readyForWorkspace =
-    platform === "web" ? Boolean(signedIn && viewKey) : Boolean(scope && viewKey);
+  const view = admittedWorkspace(platform, snapshot);
+  const [bound, setBound] = useState<typeof view>(null);
+  useEffect(() => {
+    const next = admittedWorkspace(platform, snapshot);
+    if (next && !bindWorkspace(next)) {
+      window.location.reload();
+      return;
+    }
+    setBound(next);
+  }, [platform, snapshot]);
 
   return (
     <main className="nextchat-product">
-      {readyForWorkspace && viewKey ? (
-        <div className="nextchat-workspace" key={viewKey}>
+      {view && bound?.key === view.key && bound.prefix === view.prefix ? (
+        <div className="nextchat-workspace" key={view.key}>
           <Suspense fallback={<p>NextChat…</p>}>
             <ChatModelContext.Provider
               value={{
                 state: scope ? model : "disconnected",
-                open: () => shell?.openModelDrawer(NEXTCHAT_SLOT_IDS.main),
+                open: () => shell?.openCenter({
+                  section: "models",
+                  slotId: NEXTCHAT_SLOT_IDS.main,
+                }),
               }}
             >
               <McpAvailabilityContext.Provider value={mcpEnabled}>

@@ -100,9 +100,11 @@ export function useSwitchTheme() {
     );
 
     if (config.theme === "auto") {
+      delete document.documentElement.dataset.nimiScheme;
       metaDescriptionDark?.setAttribute("content", "#151515");
       metaDescriptionLight?.setAttribute("content", "#fafafa");
     } else {
+      document.documentElement.dataset.nimiScheme = config.theme;
       const themeColor = getCSSVar("--theme-color");
       metaDescriptionDark?.setAttribute("content", themeColor);
       metaDescriptionLight?.setAttribute("content", themeColor);

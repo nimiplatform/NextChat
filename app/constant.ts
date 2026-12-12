@@ -1,3 +1,5 @@
+import { storageKey } from "./nimi/workspace";
+
 export const OWNER = "ChatGPTNextWeb";
 export const REPO = "ChatGPT-Next-Web";
 export const REPO_URL = `https://github.com/${OWNER}/${REPO}`;
@@ -108,7 +110,7 @@ export const NARROW_SIDEBAR_WIDTH = 100;
 export const ACCESS_CODE_PREFIX = "nk-";
 
 export const LAST_INPUT_KEY = "last-input";
-export const UNFINISHED_INPUT = (id: string) => "unfinished-input-" + id;
+export const UNFINISHED_INPUT = (id: string) => storageKey("unfinished-input-" + id);
 
 export const STORAGE_KEY = "chatgpt-next-web";
 
