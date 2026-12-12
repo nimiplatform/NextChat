@@ -125,7 +125,7 @@ export async function chat(options: ChatOptions) {
       };
       const items = new Map<number, NimiLocalAppTextOutputItem>();
       let finish: string | undefined;
-      if (cfg.stream === false) {
+      if (!cfg.stream) {
         const { output } = await scope.client.ai.scenario.execute(
           { type: "text-generate", ...input },
           { selection, signal },

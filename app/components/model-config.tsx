@@ -18,7 +18,7 @@ export function ModelConfigList(props: {
         <input
           aria-label={Locale.Settings.StreamReply.Title}
           type="checkbox"
-          checked={props.modelConfig.stream !== false}
+          checked={Boolean(props.modelConfig.stream)}
           onChange={(e) => {
             const enabled = e.currentTarget.checked;
             props.updateConfig((config) => (config.stream = enabled));

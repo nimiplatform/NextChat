@@ -63,7 +63,7 @@ export const DEFAULT_CONFIG = {
   modelConfig: {
     model: "Nimi" as ModelType,
     providerName: "Nimi" as ServiceProvider,
-    stream: true,
+    stream: false,
     temperature: 0.5,
     top_p: 1,
     max_tokens: 4000,

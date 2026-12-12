@@ -18,7 +18,7 @@ test('ending a session stops the stream and prevents late chat or tool writes',a
   const scope={signal:lifetime.signal,client:{ai:{text:{streamTurn:async()=>stream}}}};
   bindSession({getSnapshot:()=>({runtime:{status:'connected',scope}})} as unknown as NimiAppSession);
   const finish=jest.fn(),error=jest.fn(),settled=jest.fn(),updates:string[]=[];
-  await chat({messages:[{role:'user',content:'请写一句诗'}],config:{model:'Nimi'},
+  await chat({messages:[{role:'user',content:'请写一句诗'}],config:{model:'Nimi',stream:true},
     onUpdate:text=>{updates.push(text);lifetime.abort();},onFinish:finish,onError:error,onSettled:settled});
   expect(updates).toEqual(['冬夜']);
   expect(cancel).toHaveBeenCalled();
@@ -42,7 +42,7 @@ test('a content-filtered partial reply reports an error and never finishes the m
   bindSession({ getSnapshot: () => ({ runtime: { status: 'connected', scope } }) } as unknown as NimiAppSession);
   const onFinish = jest.fn(), onError = jest.fn(), onSettled = jest.fn();
   await chat({
-    messages: [{ role: 'user', content: 'Hello' }], config: { model: 'Nimi' },
+    messages: [{ role: 'user', content: 'Hello' }], config: { model: 'Nimi', stream: true },
     onFinish, onError, onSettled,
   });
   expect(onFinish).not.toHaveBeenCalled();
@@ -50,7 +50,7 @@ test('a content-filtered partial reply reports an error and never finishes the m
   expect(onSettled).toHaveBeenCalledTimes(1);
 });
 
-test('a non-streaming title request uses the selected slot once and returns only visible text', async () => {
+test.each([false, undefined])('a complete reply uses the selected slot once and returns only visible text (stream %s)', async (stream) => {
   const execute = jest.fn(async () => ({
     output: {
       type: 'text-generate', finishReason: 'stop',
@@ -70,10 +70,11 @@ test('a non-streaming title request uses the selected slot once and returns only
   const onUpdate = jest.fn(), onFinish = jest.fn(), onError = jest.fn();
   await chat({
     messages: [{ role: 'user', content: 'Name this conversation.' }],
-    config: { model: 'Nimi', stream: false },
+    config: { model: 'Nimi', stream },
     onUpdate, onFinish, onError,
   });
   expect(streamTurn).not.toHaveBeenCalled();
+  expect(execute).toHaveBeenCalledTimes(1);
   expect(execute).toHaveBeenCalledWith(
     expect.objectContaining({ type: 'text-generate', messages: [{ role: 'user', text: 'Name this conversation.' }] }),
     expect.objectContaining({ selection: { slotId: 'main' }, signal: expect.any(AbortSignal) }),
