@@ -49,3 +49,36 @@ test('a content-filtered partial reply reports an error and never finishes the m
   expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/filter/i) }));
   expect(onSettled).toHaveBeenCalledTimes(1);
 });
+
+test('a non-streaming title request uses the selected slot once and returns only visible text', async () => {
+  const execute = jest.fn(async () => ({
+    output: {
+      type: 'text-generate', finishReason: 'stop',
+      items: [
+        { type: 'reasoning-summary', text: 'Omit' },
+        { type: 'text', text: 'Harbor ' },
+        { type: 'text', text: 'schedule' },
+      ],
+    },
+  }));
+  const streamTurn = jest.fn();
+  const scope = {
+    signal: new AbortController().signal,
+    client: { ai: { scenario: { execute }, text: { streamTurn } } },
+  };
+  bindSession({ getSnapshot: () => ({ runtime: { status: 'connected', scope } }) } as unknown as NimiAppSession);
+  const onUpdate = jest.fn(), onFinish = jest.fn(), onError = jest.fn();
+  await chat({
+    messages: [{ role: 'user', content: 'Name this conversation.' }],
+    config: { model: 'Nimi', stream: false },
+    onUpdate, onFinish, onError,
+  });
+  expect(streamTurn).not.toHaveBeenCalled();
+  expect(execute).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'text-generate', messages: [{ role: 'user', text: 'Name this conversation.' }] }),
+    expect.objectContaining({ selection: { slotId: 'main' }, signal: expect.any(AbortSignal) }),
+  );
+  expect(onFinish).toHaveBeenCalledWith('Harbor schedule');
+  expect(onUpdate).not.toHaveBeenCalled();
+  expect(onError).not.toHaveBeenCalled();
+});

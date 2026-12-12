@@ -221,6 +221,10 @@ const en: LocaleType = {
       Title: "Send Preview Bubble",
       SubTitle: "Preview markdown in bubble",
     },
+    StreamReply: {
+      Title: "Stream replies",
+      SubTitle: "Turn this off to show each reply when it is complete.",
+    },
     AutoGenerateTitle: {
       Title: "Auto Generate Title",
       SubTitle: "Generate a suitable title based on the conversation content",

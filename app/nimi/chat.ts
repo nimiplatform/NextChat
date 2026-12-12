@@ -113,8 +113,8 @@ export async function chat(options: ChatOptions) {
       signal.throwIfAborted();
       const cfg = options.config;
       stage = "Text generation";
-      const stream = await scope.client.ai.text.streamTurn({
-        selection: { slotId: NEXTCHAT_SLOT_IDS.main },
+      const selection = { slotId: NEXTCHAT_SLOT_IDS.main };
+      const input = {
         messages,
         tools,
         temperature: cfg.temperature,
@@ -122,48 +122,63 @@ export async function chat(options: ChatOptions) {
         presencePenalty: cfg.presence_penalty,
         frequencyPenalty: cfg.frequency_penalty,
         maxTokens: cfg.max_tokens,
-      });
-      const cancel = () => {
-        void stream.cancel().catch(() => {});
       };
-      signal.addEventListener("abort", cancel, { once: true });
       const items = new Map<number, NimiLocalAppTextOutputItem>();
       let finish: string | undefined;
-      try {
-        signal.throwIfAborted();
-        for await (const event of stream) {
+      if (cfg.stream === false) {
+        const { output } = await scope.client.ai.scenario.execute(
+          { type: "text-generate", ...input },
+          { selection, signal },
+        );
+        if (output.type !== "text-generate")
+          throw new Error("Expected a text response.");
+        finish = output.finishReason;
+        output.items.forEach((item, index) => {
+          items.set(index, item);
+          if (item.type === "text") answer += item.text;
+        });
+      } else {
+        const stream = await scope.client.ai.text.streamTurn({ ...input, selection });
+        const cancel = () => {
+          void stream.cancel().catch(() => {});
+        };
+        signal.addEventListener("abort", cancel, { once: true });
+        try {
           signal.throwIfAborted();
-          if (event.type === "failed")
-            throw new Error(event.reasonCode + " · " + event.actionHint);
-          if (event.type === "completed") {
-            finish = event.finishReason;
-            break;
-          }
-          if (event.type === "delta" || event.type === "reasoning-summary") {
-            const last = items.get(event.itemIndex);
-            const text = (last && "text" in last ? last.text : "") + event.text;
-            items.set(event.itemIndex, {
-              type: event.type === "delta" ? "text" : "reasoning-summary",
-              text,
-            });
-            if (event.type === "delta") {
-              answer += event.text;
-              options.onUpdate?.(answer, event.text);
+          for await (const event of stream) {
+            signal.throwIfAborted();
+            if (event.type === "failed")
+              throw new Error(event.reasonCode + " · " + event.actionHint);
+            if (event.type === "completed") {
+              finish = event.finishReason;
+              break;
             }
-          } else if (event.type === "tool-call")
-            items.set(event.itemIndex, {
-              type: "tool-call",
-              toolCall: event.toolCall,
-            });
-          else if (event.type === "reasoning-continuity")
-            items.set(event.itemIndex, {
-              type: "reasoning-continuity",
-              carrier: event.carrier,
-            });
+            if (event.type === "delta" || event.type === "reasoning-summary") {
+              const last = items.get(event.itemIndex);
+              const text = (last && "text" in last ? last.text : "") + event.text;
+              items.set(event.itemIndex, {
+                type: event.type === "delta" ? "text" : "reasoning-summary",
+                text,
+              });
+              if (event.type === "delta") {
+                answer += event.text;
+                options.onUpdate?.(answer, event.text);
+              }
+            } else if (event.type === "tool-call")
+              items.set(event.itemIndex, {
+                type: "tool-call",
+                toolCall: event.toolCall,
+              });
+            else if (event.type === "reasoning-continuity")
+              items.set(event.itemIndex, {
+                type: "reasoning-continuity",
+                carrier: event.carrier,
+              });
+          }
+        } finally {
+          signal.removeEventListener("abort", cancel);
+          await stream.cancel().catch(() => {});
         }
-      } finally {
-        signal.removeEventListener("abort", cancel);
-        await stream.cancel().catch(() => {});
       }
       signal.throwIfAborted();
       if (!finish)

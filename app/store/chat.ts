@@ -395,7 +395,7 @@ export const useChatStore = createPersistStore(
           messages: sendMessages,
           plugins: session.mask.plugin ?? [],
           useMcp: useAppConfig.getState().useMcp,
-          config: { ...modelConfig, stream: true },
+          config: { ...modelConfig },
           onUpdate(message) {
             botMessage.streaming = true;
             if (message) {
@@ -692,7 +692,6 @@ export const useChatStore = createPersistStore(
             ),
             config: {
               ...modelcfg,
-              stream: true,
               model,
               providerName,
             },

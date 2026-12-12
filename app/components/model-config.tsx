@@ -12,6 +12,20 @@ export function ModelConfigList(props: {
   return (
     <>
       <ListItem
+        title={Locale.Settings.StreamReply.Title}
+        subTitle={Locale.Settings.StreamReply.SubTitle}
+      >
+        <input
+          aria-label={Locale.Settings.StreamReply.Title}
+          type="checkbox"
+          checked={props.modelConfig.stream !== false}
+          onChange={(e) => {
+            const enabled = e.currentTarget.checked;
+            props.updateConfig((config) => (config.stream = enabled));
+          }}
+        />
+      </ListItem>
+      <ListItem
         title={Locale.Settings.Temperature.Title}
         subTitle={Locale.Settings.Temperature.SubTitle}
       >

@@ -51,6 +51,7 @@ masks.json
 app/mcp/mcp_config.json
 
 .nimi/local/
+/.vite/
 dist-electron/
 dist-electron-package/
 dist-web/

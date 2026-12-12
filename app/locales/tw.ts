@@ -202,6 +202,10 @@ const tw = {
       Title: "預覽氣泡",
       SubTitle: "在預覽氣泡中預覽 Markdown 內容",
     },
+    StreamReply: {
+      Title: "逐步顯示回覆",
+      SubTitle: "關閉後，等整則回覆產生完畢再顯示。",
+    },
     AutoGenerateTitle: {
       Title: "自動產生標題",
       SubTitle: "根據對話內容產生合適的標題",
