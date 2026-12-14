@@ -11,7 +11,7 @@
     "sync": "nimi-app sync",
     "check": "nimi-app check",
     "test": "nimi-app test",
-    "test:app": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --ci --runInBand",
+    "test:app": "pnpm run mask && node --experimental-vm-modules ./node_modules/jest/bin/jest.js --ci --runInBand",
     "app:build": "nimi-app build",
     "pack": "nimi-app pack",
     "typecheck": "tsx app/masks/build.ts && tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
@@ -117,7 +117,7 @@
     "node": ">=24.24.0 <25.0.0"
   },
   "packageManager": "pnpm@10.34.9",
-  "version": "2.16.1",
+  "version": "2.16.2",
   "author": "Yidadaa and NextChat contributors",
   "main": "dist-electron/main.js",
   "type": "module"

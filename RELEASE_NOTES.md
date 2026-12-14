@@ -1,4 +1,4 @@
-# NextChat 2.16.1 for Nimi
+# NextChat 2.16.2 for Nimi
 
 - Choose chat models in Nimi Center and adjust conversation settings in NextChat.
 - Keep local history and unsent drafts separate for each authorized Web session.
