@@ -114,6 +114,7 @@ const da: PartialLocaleType = {
     Copy: "Kopiér alt",
     Download: "Download",
     MessageFromYou: "Fra dig",
+    SystemPrompt: "Systeminstruktioner",
     MessageFromChatGPT: "Fra AI-assistent",
     Share: "Del til ShareGPT",
     Format: {

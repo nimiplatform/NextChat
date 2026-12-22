@@ -99,6 +99,7 @@ const jp: PartialLocaleType = {
     Download: "ファイルをダウンロード",
     Share: "ShareGPTに共有",
     MessageFromYou: "ユーザー",
+    SystemPrompt: "システムプロンプト",
     MessageFromChatGPT: "AI アシスタント",
     Format: {
       Title: "エクスポート形式",

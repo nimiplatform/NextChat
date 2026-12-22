@@ -100,6 +100,7 @@ const id: PartialLocaleType = {
     Download: "Unduh File",
     Share: "Bagikan ke ShareGPT",
     MessageFromYou: "Pengguna",
+    SystemPrompt: "Instruksi sistem",
     MessageFromChatGPT: "Asisten AI",
     Format: {
       Title: "Format Ekspor",

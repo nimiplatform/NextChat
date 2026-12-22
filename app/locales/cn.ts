@@ -117,6 +117,7 @@ const cn = {
     Download: "下载文件",
     Share: "分享到 ShareGPT",
     MessageFromYou: "用户",
+    SystemPrompt: "系统提示词",
     MessageFromChatGPT: "AI 助手",
     Format: {
       Title: "导出格式",

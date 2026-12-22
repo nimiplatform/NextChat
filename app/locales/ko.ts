@@ -115,6 +115,7 @@ const ko: PartialLocaleType = {
     Download: "파일 다운로드",
     Share: "ShareGPT에 공유",
     MessageFromYou: "사용자",
+    SystemPrompt: "시스템 프롬프트",
     MessageFromChatGPT: "AI 어시스턴트",
     Format: {
       Title: "내보내기 형식",

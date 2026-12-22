@@ -100,6 +100,7 @@ const vi: PartialLocaleType = {
     Download: "Tải xuống tệp",
     Share: "Chia sẻ lên ShareGPT",
     MessageFromYou: "Người dùng",
+    SystemPrompt: "Chỉ dẫn hệ thống",
     MessageFromChatGPT: "Trợ lý AI",
     Format: {
       Title: "Định dạng xuất khẩu",

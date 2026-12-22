@@ -100,6 +100,7 @@ const cs: PartialLocaleType = {
     Download: "Stáhnout soubor",
     Share: "Sdílet na ShareGPT",
     MessageFromYou: "Uživatel",
+    SystemPrompt: "Systémové pokyny",
     MessageFromChatGPT: "AI asistent",
     Format: {
       Title: "Formát exportu",

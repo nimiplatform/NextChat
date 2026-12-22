@@ -99,6 +99,7 @@ const sk: PartialLocaleType = {
     Copy: "Kopírovať všetko",
     Download: "Stiahnuť",
     MessageFromYou: "Správa od vás",
+    SystemPrompt: "Systémové pokyny",
     MessageFromChatGPT: "Správa od AI asistenta",
     Share: "Zdieľať na ShareGPT",
     Format: {

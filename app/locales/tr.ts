@@ -100,6 +100,7 @@ const tr: PartialLocaleType = {
     Download: "Dosyayı indir",
     Share: "ShareGPT'ye paylaş",
     MessageFromYou: "Kullanıcı",
+    SystemPrompt: "Sistem talimatları",
     MessageFromChatGPT: "Yapay Zeka Asistanı",
     Format: {
       Title: "Dışa aktarma formatı",

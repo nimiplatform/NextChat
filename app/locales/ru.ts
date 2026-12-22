@@ -100,6 +100,7 @@ const ru: PartialLocaleType = {
     Download: "Скачать файл",
     Share: "Поделиться в ShareGPT",
     MessageFromYou: "Пользователь",
+    SystemPrompt: "Системные инструкции",
     MessageFromChatGPT: "ИИ-ассистент",
     Format: {
       Title: "Формат экспорта",

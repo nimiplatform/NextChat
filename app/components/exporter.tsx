@@ -613,15 +613,17 @@ export function MarkdownPreviewer(props: {
   messages: ChatMessage[];
   topic: string;
 }) {
+  const headings = {
+    system: Locale.Export.SystemPrompt,
+    user: Locale.Export.MessageFromYou,
+    assistant: Locale.Export.MessageFromChatGPT,
+  };
   const mdText =
     `# ${props.topic}\n\n` +
     props.messages
       .map((m) => {
-        return m.role === "user"
-          ? `## ${Locale.Export.MessageFromYou}:\n${getMessageTextContent(m)}`
-          : `## ${Locale.Export.MessageFromChatGPT}:\n${getMessageTextContent(
-              m,
-            ).trim()}`;
+        const text = getMessageTextContent(m);
+        return `## ${headings[m.role]}:\n${m.role === "user" ? text : text.trim()}`;
       })
       .join("\n\n");
 

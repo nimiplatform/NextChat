@@ -104,6 +104,7 @@ const es: PartialLocaleType = {
     Download: "Descargar archivo",
     Share: "Compartir en ShareGPT",
     MessageFromYou: "Usuario",
+    SystemPrompt: "Instrucciones del sistema",
     MessageFromChatGPT: "Asistente de IA",
     Format: {
       Title: "Formato de exportación",

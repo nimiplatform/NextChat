@@ -99,6 +99,7 @@ const ar: PartialLocaleType = {
     Download: "تحميل الملف",
     Share: "مشاركة على ShareGPT",
     MessageFromYou: "المستخدم",
+    SystemPrompt: "تعليمات النظام",
     MessageFromChatGPT: "مساعد الذكاء الاصطناعي",
     Format: {
       Title: "تنسيق التصدير",

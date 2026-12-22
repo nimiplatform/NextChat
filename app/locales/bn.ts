@@ -100,6 +100,7 @@ const bn: PartialLocaleType = {
     Download: "ফাইল ডাউনলোড করুন",
     Share: "ShareGPT তে শেয়ার করুন",
     MessageFromYou: "ব্যবহারকারী",
+    SystemPrompt: "সিস্টেম নির্দেশনা",
     MessageFromChatGPT: "এআই সহকারী",
     Format: {
       Title: "রপ্তানির ফর্ম্যাট",

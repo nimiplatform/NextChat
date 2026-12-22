@@ -108,6 +108,7 @@ const tw = {
     Download: "下載檔案",
     Share: "分享到 ShareGPT",
     MessageFromYou: "來自您的訊息",
+    SystemPrompt: "系統提示詞",
     MessageFromChatGPT: "來自 AI 助手的訊息",
     Format: {
       Title: "匯出格式",

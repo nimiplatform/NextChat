@@ -98,6 +98,7 @@ const pt: PartialLocaleType = {
     Copy: "Copiar Tudo",
     Download: "Baixar",
     MessageFromYou: "Mensagem De Você",
+    SystemPrompt: "Instruções do sistema",
     MessageFromChatGPT: "Mensagem Do Assistente de IA",
     Share: "Compartilhar para ShareGPT",
     Format: {

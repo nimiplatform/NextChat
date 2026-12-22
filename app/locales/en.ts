@@ -118,6 +118,7 @@ const en: LocaleType = {
     Copy: "Copy All",
     Download: "Download",
     MessageFromYou: "Message From You",
+    SystemPrompt: "System prompt",
     MessageFromChatGPT: "Message From AI Assistant",
     Share: "Share to ShareGPT",
     Format: {
