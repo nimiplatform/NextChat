@@ -157,7 +157,9 @@ const SIGNED_OUT_SNAPSHOT: NimiAppSessionSnapshot = {
   runtime: { status: "disconnected" },
   busy: "none",
   issue: null,
+  revoked: false,
   pendingRevocation: false,
+  view: null,
   webView: null,
 };
 

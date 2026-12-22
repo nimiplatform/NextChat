@@ -29,7 +29,8 @@ export class AudioHandler {
   }
 
   async initialize() {
-    await this.context.audioWorklet.addModule("/audio-processor.js");
+    const base = import.meta.env.NIMI_WEB_RELEASE_PATH ?? "";
+    await this.context.audioWorklet.addModule(`${base}/audio-processor.js`);
   }
 
   async startRecording(onChunk: (chunk: Uint8Array) => void) {

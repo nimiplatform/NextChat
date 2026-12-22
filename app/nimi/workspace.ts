@@ -4,21 +4,6 @@ import type {
   NimiScopeChangeReason,
 } from "@nimiplatform/app-shell";
 
-const REVOCATION_REASON_CODES = new Set([
-  "RUNTIME_CLIENT_SOURCE_PAUSED",
-  "RUNTIME_CLIENT_NOT_ADMITTED",
-  "SOURCE_NOT_ALLOWED",
-  "RUNTIME_CLIENT_CONTEXT_INVALID",
-  "PRIMARY_RUNTIME_BINDING_CHANGED",
-  "RUNTIME_CLIENT_SOURCE_CHANGED",
-]);
-
-export function isRevocationReasonCode(
-  code: string | null | undefined,
-): boolean {
-  return Boolean(code && REVOCATION_REASON_CODES.has(code));
-}
-
 export interface WorkspaceBinding {
   readonly kind: "guest" | "account";
   readonly key: string;
@@ -31,29 +16,12 @@ export const GUEST_WORKSPACE: WorkspaceBinding = Object.freeze({
   prefix: "nextchat-guest:",
 });
 
-export function resolveViewKey(
-  snapshot?: NimiAppSessionSnapshot | null,
-  scope?: NimiAppScope | null,
-  explicitViewKey?: string | null,
-): string | null {
-  return (
-    explicitViewKey ??
-    snapshot?.webView?.viewKey ??
-    (snapshot?.runtime.status === "connected"
-      ? snapshot.runtime.scope.viewKey
-      : null) ??
-    scope?.viewKey ??
-    null
-  );
-}
-
 export interface WorkspaceLifecycleState {
   readonly revoked: boolean;
   readonly retained: boolean;
   readonly reason: NimiScopeChangeReason | null;
   readonly viewKey: string | null;
   readonly clearPrivateEpoch: number;
-  readonly lockedByRevokedEvent?: boolean;
 }
 
 export const INITIAL_WORKSPACE_LIFECYCLE: WorkspaceLifecycleState =
@@ -63,7 +31,6 @@ export const INITIAL_WORKSPACE_LIFECYCLE: WorkspaceLifecycleState =
     reason: null,
     viewKey: null,
     clearPrivateEpoch: 0,
-    lockedByRevokedEvent: false,
   });
 
 export interface ScopeChangeDetail {
@@ -78,11 +45,11 @@ export function applyScopeChange(
   detail: ScopeChangeDetail,
   snapshot?: NimiAppSessionSnapshot | null,
 ): WorkspaceLifecycleState {
-  const nextViewKey = resolveViewKey(snapshot, detail.scope, detail.viewKey);
+  if (snapshot?.revoked || detail.reason === "revoked") return applyRevoked(state);
+  const nextViewKey = detail.viewKey;
   if (detail.reason === "connected") {
     return {
       revoked: false,
-      lockedByRevokedEvent: false,
       retained: false,
       reason: "connected",
       viewKey: nextViewKey,
@@ -92,7 +59,6 @@ export function applyScopeChange(
   if (detail.reason === "transient-disconnect" && detail.retained) {
     return {
       revoked: false,
-      lockedByRevokedEvent: false,
       retained: true,
       reason: "transient-disconnect",
       viewKey: nextViewKey ?? state.viewKey,
@@ -100,44 +66,17 @@ export function applyScopeChange(
     };
   }
   if (detail.reason === "signed-out") {
-    if (
-      snapshot?.pendingRevocation ||
-      isRevocationReasonCode(snapshot?.issue?.reasonCode)
-    ) {
-      return {
-        revoked: true,
-        lockedByRevokedEvent: state.lockedByRevokedEvent ?? false,
-        retained: false,
-        reason: "revoked",
-        viewKey: null,
-        clearPrivateEpoch: state.revoked
-          ? state.clearPrivateEpoch
-          : state.clearPrivateEpoch + 1,
-      };
-    }
     // Explicit sign-out clears revocation lock and invalidates private caches.
     return {
       revoked: false,
-      lockedByRevokedEvent: false,
       retained: false,
       reason: "signed-out",
       viewKey: null,
       clearPrivateEpoch: state.clearPrivateEpoch + 1,
     };
   }
-  if (detail.reason === "revoked") {
-    return {
-      revoked: true,
-      lockedByRevokedEvent: true,
-      retained: false,
-      reason: "revoked",
-      viewKey: null,
-      clearPrivateEpoch: state.clearPrivateEpoch + 1,
-    };
-  }
   return {
     revoked: state.revoked,
-    lockedByRevokedEvent: state.lockedByRevokedEvent ?? false,
     retained: false,
     reason: detail.reason,
     viewKey: detail.retained ? nextViewKey : null,
@@ -148,9 +87,9 @@ export function applyScopeChange(
 export function applyRevoked(
   state: WorkspaceLifecycleState,
 ): WorkspaceLifecycleState {
+  if (state.revoked) return state;
   return {
     revoked: true,
-    lockedByRevokedEvent: true,
     retained: false,
     reason: "revoked",
     viewKey: null,
@@ -161,24 +100,11 @@ export function applyRevoked(
 export function applySnapshotLifecycle(
   state: WorkspaceLifecycleState,
   snapshot: NimiAppSessionSnapshot,
-  scope?: NimiAppScope | null,
 ): WorkspaceLifecycleState {
-  const { identity, runtime, issue, pendingRevocation } = snapshot;
-  // Failed server revocation or active revocation reason codes take precedence
-  // over runtime.reason === "signed-out" so revocation lock holds until cleared.
-  if (pendingRevocation || isRevocationReasonCode(issue?.reasonCode)) {
-    return {
-      revoked: true,
-      lockedByRevokedEvent: state.lockedByRevokedEvent ?? false,
-      retained: false,
-      reason: "revoked",
-      viewKey: null,
-      clearPrivateEpoch: state.revoked
-        ? state.clearPrivateEpoch
-        : state.clearPrivateEpoch + 1,
-    };
-  }
-  if (runtime.status === "disconnected" && runtime.reason === "signed-out") {
+  const { identity, runtime, view } = snapshot;
+  if (snapshot.revoked) return applyRevoked(state);
+  if (identity.status === "signed-out" ||
+      (runtime.status === "disconnected" && runtime.reason === "signed-out")) {
     const shouldClear =
       state.revoked ||
       state.retained ||
@@ -186,7 +112,6 @@ export function applySnapshotLifecycle(
       (state.reason !== null && state.reason !== "signed-out");
     return {
       revoked: false,
-      lockedByRevokedEvent: false,
       retained: false,
       reason: "signed-out",
       viewKey: null,
@@ -195,40 +120,12 @@ export function applySnapshotLifecycle(
         : state.clearPrivateEpoch,
     };
   }
-  if (identity.status === "signed-out") {
-    if (state.lockedByRevokedEvent) {
-      return {
-        revoked: true,
-        lockedByRevokedEvent: true,
-        retained: false,
-        reason: "revoked",
-        viewKey: null,
-        clearPrivateEpoch: state.clearPrivateEpoch,
-      };
-    }
-    const shouldClear =
-      state.revoked ||
-      state.retained ||
-      state.viewKey !== null ||
-      (state.reason !== null && state.reason !== "signed-out");
+  if (view) {
     return {
       revoked: false,
-      lockedByRevokedEvent: false,
-      retained: false,
-      reason: "signed-out",
-      viewKey: null,
-      clearPrivateEpoch: shouldClear
-        ? state.clearPrivateEpoch + 1
-        : state.clearPrivateEpoch,
-    };
-  }
-  if (identity.status === "signed-in" && runtime.status === "connected") {
-    return {
-      revoked: false,
-      lockedByRevokedEvent: false,
-      retained: false,
-      reason: "connected",
-      viewKey: resolveViewKey(snapshot, scope),
+      retained: view.scope === null,
+      reason: view.scope ? "connected" : "transient-disconnect",
+      viewKey: view.viewKey,
       clearPrivateEpoch: state.clearPrivateEpoch,
     };
   }
@@ -244,7 +141,6 @@ export function applySnapshotLifecycle(
         state.reason !== "signed-out");
     return {
       revoked: state.revoked,
-      lockedByRevokedEvent: state.lockedByRevokedEvent ?? false,
       retained: false,
       reason: "manual-disconnect",
       viewKey: null,
@@ -260,14 +156,13 @@ export function admittedWorkspace(
   platform: "desktop" | "web",
   snapshot: NimiAppSessionSnapshot,
   lifecycle?: Pick<WorkspaceLifecycleState, "revoked" | "retained" | "reason">,
-  scope?: NimiAppScope | null,
 ): { key: string; prefix: string } | null {
-  const { identity, webView, runtime, issue } = snapshot;
+  const { identity, view, runtime } = snapshot;
   if (
     identity.status !== "signed-in" ||
     identity.signal.aborted ||
-    snapshot.pendingRevocation ||
-    isRevocationReasonCode(issue?.reasonCode) ||
+    !view ||
+    snapshot.revoked ||
     lifecycle?.revoked
   ) {
     return null;
@@ -291,15 +186,13 @@ export function admittedWorkspace(
   }
   if (platform === "desktop") {
     // Electron already has a separate, Home-managed storage profile.
-    const key = resolveViewKey(snapshot, scope);
-    return runtime.status === "connected" && key ? { key, prefix: "" } : null;
+    return view.scope ? { key: view.viewKey, prefix: "" } : null;
   }
 
   const id = identity.user?.accountId;
-  const key = resolveViewKey(snapshot, scope);
-  if (!webView || !id || !key) return null;
+  if (!id) return null;
   return {
-    key,
+    key: view.viewKey,
     prefix: `nextchat:${encodeURIComponent(id)}:`,
   };
 }
@@ -308,16 +201,9 @@ export function resolveWorkspace(
   platform: "desktop" | "web",
   snapshot: NimiAppSessionSnapshot,
   lifecycle?: Pick<WorkspaceLifecycleState, "revoked" | "retained" | "reason">,
-  scope?: NimiAppScope | null,
 ): WorkspaceBinding | null {
-  if (
-    snapshot.pendingRevocation ||
-    isRevocationReasonCode(snapshot.issue?.reasonCode) ||
-    lifecycle?.revoked
-  ) {
-    return null;
-  }
-  const admitted = admittedWorkspace(platform, snapshot, lifecycle, scope);
+  if (snapshot.revoked || lifecycle?.revoked) return null;
+  const admitted = admittedWorkspace(platform, snapshot, lifecycle);
   if (admitted) {
     return {
       kind: "account",

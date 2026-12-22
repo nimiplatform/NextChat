@@ -1,3 +1,7 @@
+# NextChat 2.16.3 for Nimi
+
+- Chat now follows the active workspace across reconnects and stops using the previous session when access ends.
+
 # NextChat 2.16.2 for Nimi
 
 - Choose chat models in Nimi Center and adjust conversation settings in NextChat.

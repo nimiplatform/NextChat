@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import {
   getNimiShell,
   waitForNimiShell,
-  type NimiAppScope,
   type NimiAppSessionSnapshot,
   type NimiShellElement,
   type NimiShellEvents,
@@ -23,7 +22,6 @@ import {
   applyScopeChange,
   applySnapshotLifecycle,
   INITIAL_WORKSPACE_LIFECYCLE,
-  isRevocationReasonCode,
   resolveWorkspace,
   type WorkspaceBinding,
   type WorkspaceLifecycleState,
@@ -43,27 +41,23 @@ const EMPTY_SNAPSHOT: NimiAppSessionSnapshot = Object.freeze({
   busy: "none" as const,
   issue: null,
   pendingRevocation: false,
+  revoked: false,
+  view: null,
   webView: null,
 });
 
 function useNimiShellState() {
   const [state, setState] = useState<{
-    shell: NimiShellElement | null;
     snapshot: NimiAppSessionSnapshot;
-    scope: NimiAppScope | null;
     lifecycle: WorkspaceLifecycleState;
   }>(() => {
     const shell = getNimiShell();
     const snapshot = shell?.snapshot ?? EMPTY_SNAPSHOT;
-    const scope = shell?.scope ?? null;
     return {
-      shell,
       snapshot,
-      scope,
       lifecycle: applySnapshotLifecycle(
         INITIAL_WORKSPACE_LIFECYCLE,
         snapshot,
-        scope,
       ),
     };
   });
@@ -75,29 +69,22 @@ function useNimiShellState() {
     const bind = (el: NimiShellElement) => {
       const onState = () => {
         setState((prev) => ({
-          shell: el,
           snapshot: el.snapshot,
-          scope: el.scope,
           lifecycle: applySnapshotLifecycle(
             prev.lifecycle,
             el.snapshot,
-            el.scope,
           ),
         }));
       };
       const onScopeChange = (event: NimiShellEvents["nimi:scope-change"]) => {
         setState((prev) => ({
-          shell: el,
           snapshot: el.snapshot,
-          scope: event.detail.scope,
           lifecycle: applyScopeChange(prev.lifecycle, event.detail, el.snapshot),
         }));
       };
       const onRevoked = () => {
         setState((prev) => ({
-          shell: el,
           snapshot: el.snapshot,
-          scope: null,
           lifecycle: applyRevoked(prev.lifecycle),
         }));
       };
@@ -139,10 +126,12 @@ export function Workspace({
   platform: "desktop" | "web";
   onReload?: () => void;
 }) {
-  const { snapshot, scope, lifecycle } = useNimiShellState();
+  const { snapshot, lifecycle } = useNimiShellState();
+  const isRevoked = snapshot.revoked || lifecycle.revoked;
+  const scope = isRevoked ? null : (snapshot.view?.scope ?? null);
   const mcpEnabled = useMcpAvailability(scope, lifecycle.clearPrivateEpoch);
 
-  const target = resolveWorkspace(platform, snapshot, lifecycle, scope);
+  const target = resolveWorkspace(platform, snapshot, lifecycle);
   const targetKind = target?.kind ?? null;
   const targetKey = target?.key ?? null;
   const targetPrefix = target?.prefix ?? null;
@@ -234,11 +223,6 @@ export function Workspace({
     });
     transitionQueueRef.current = run.catch(() => {});
   }, [targetKind, targetKey, targetPrefix, clearEpoch, onReload]);
-
-  const isRevoked =
-    snapshot.pendingRevocation ||
-    isRevocationReasonCode(snapshot.issue?.reasonCode) ||
-    lifecycle.revoked;
 
   return (
     <main className="nextchat-product">

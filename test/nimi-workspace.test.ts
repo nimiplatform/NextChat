@@ -7,7 +7,8 @@ const session = (id: string, viewKey = "web-1"): NimiAppSessionSnapshot => ({
     viewKey: "identity-1", signal: new AbortController().signal,
   },
   runtime: { status: "recovering" },
-  webView: { viewKey, scope: null }, busy: "none", issue: null, pendingRevocation: false,
+  view: { viewKey, scope: null },
+  webView: { viewKey, scope: null }, busy: "none", issue: null, revoked: false, pendingRevocation: false,
 });
 
 beforeEach(() => {
@@ -21,8 +22,8 @@ it("retains an admitted Web view on suspension but fences a new user or binding"
   const retained = admittedWorkspace("web", first)!;
   expect(bindWorkspace(retained)).toBe(true);
   expect(bindWorkspace(admittedWorkspace("web", { ...first, runtime: { status: "disconnected" } })!)).toBe(true);
-  expect(admittedWorkspace("web", { ...first, webView: null })).toBeNull();
-  expect(admittedWorkspace("web", { ...first, pendingRevocation: true })).toBeNull();
+  expect(admittedWorkspace("web", { ...first, view: null })).toBeNull();
+  expect(admittedWorkspace("web", { ...first, revoked: true })).toBeNull();
   expect(admittedWorkspace("web", session(""))).toBeNull();
   expect(bindWorkspace(admittedWorkspace("web", session("B"))!)).toBe(false);
   expect(bindWorkspace(admittedWorkspace("web", session("A", "web-2"))!)).toBe(false);
@@ -62,7 +63,7 @@ it("isolates browser history and unfinished drafts without adopting unowned reco
   expect(db.get(a.chat)).toBe("unowned");
 });
 
-it("handles 0.27 retained/reason transitions, explicit signed-out clearing revocation, and manual disconnect", async () => {
+it("handles retained/reason transitions, explicit signed-out clearing revocation, and manual disconnect", async () => {
   const {
     admittedWorkspace,
     applyRevoked,
@@ -71,27 +72,20 @@ it("handles 0.27 retained/reason transitions, explicit signed-out clearing revoc
     INITIAL_WORKSPACE_LIFECYCLE,
   } = await import("../app/nimi/workspace");
 
-  const connectedSnapshot = (id: string, viewKey = "web-1"): NimiAppSessionSnapshot => ({
-    identity: {
-      status: "signed-in",
-      user: { accountId: id, displayName: "Sam" },
-      viewKey: "identity-1",
+  const connectedSnapshot = (id: string, viewKey = "web-1"): NimiAppSessionSnapshot => {
+    const scope = {
+      client: {} as any,
+      features: {} as any,
       signal: new AbortController().signal,
-    },
-    runtime: {
-      status: "connected",
-      scope: {
-        client: {} as any,
-        features: {} as any,
-        signal: new AbortController().signal,
-        viewKey: "conn-1",
-      },
-    },
-    webView: { viewKey, scope: null },
-    busy: "none",
-    issue: null,
-    pendingRevocation: false,
-  });
+      viewKey: "conn-1",
+    };
+    return {
+      ...session(id, viewKey),
+      runtime: { status: "connected", scope },
+      view: { viewKey, scope },
+      webView: { viewKey, scope },
+    };
+  };
 
   // 1. Transient disconnect (retained: true) preserves workspace and does not clear private caches.
   let state = applyScopeChange(INITIAL_WORKSPACE_LIFECYCLE, {
@@ -143,6 +137,7 @@ it("handles 0.27 retained/reason transitions, explicit signed-out clearing revoc
   expect(
     admittedWorkspace("web", {
       ...connectedSnapshot("A", "web-1"),
+      revoked: true,
       issue: {
         area: "runtime",
         message: "Paused",
@@ -151,14 +146,15 @@ it("handles 0.27 retained/reason transitions, explicit signed-out clearing revoc
     }),
   ).toBeNull();
 
-  // 4. Revocation precedence: pendingRevocation or revocation reasonCode stays locked
-  // even when runtime.reason === "signed-out"; only clean sign-out clears the lock.
+  // 4. Revocation takes precedence over a signed-out reason.
   const failedServerSignOut = applySnapshotLifecycle(revokedState, {
     identity: { status: "signed-out" },
     runtime: { status: "disconnected", reason: "signed-out" },
+    view: null,
     webView: null,
     busy: "none",
     issue: null,
+    revoked: true,
     pendingRevocation: true,
   });
   expect(failedServerSignOut.revoked).toBe(true);
@@ -167,6 +163,7 @@ it("handles 0.27 retained/reason transitions, explicit signed-out clearing revoc
   const staleRevocationReasonSignOut = applySnapshotLifecycle(revokedState, {
     identity: { status: "signed-out" },
     runtime: { status: "disconnected", reason: "signed-out" },
+    view: null,
     webView: null,
     busy: "none",
     issue: {
@@ -174,6 +171,7 @@ it("handles 0.27 retained/reason transitions, explicit signed-out clearing revoc
       message: "Paused",
       reasonCode: "RUNTIME_CLIENT_SOURCE_PAUSED",
     },
+    revoked: true,
     pendingRevocation: false,
   });
   expect(staleRevocationReasonSignOut.revoked).toBe(true);
@@ -193,9 +191,11 @@ it("handles 0.27 retained/reason transitions, explicit signed-out clearing revoc
   const signedOutFromSnapshot = applySnapshotLifecycle(revokedState, {
     identity: { status: "signed-out" },
     runtime: { status: "disconnected", reason: "signed-out" },
+    view: null,
     webView: null,
     busy: "none",
     issue: null,
+    revoked: false,
     pendingRevocation: false,
   });
   expect(signedOutFromSnapshot.revoked).toBe(false);
@@ -222,7 +222,6 @@ it("keeps Desktop webView === null viewKey consistent across nimi:scope-change a
     applyScopeChange,
     applySnapshotLifecycle,
     INITIAL_WORKSPACE_LIFECYCLE,
-    resolveViewKey,
     resolveWorkspace,
   } = await import("../app/nimi/workspace");
 
@@ -243,14 +242,14 @@ it("keeps Desktop webView === null viewKey consistent across nimi:scope-change a
       status: "connected",
       scope,
     },
+    view: { viewKey: scope.viewKey, scope },
     webView: null,
     busy: "none",
     issue: null,
+    revoked: false,
     pendingRevocation: false,
   };
 
-  expect(resolveViewKey(desktopSnapshot, scope, "connection-1")).toBe("connection-1");
-  expect(resolveViewKey(desktopSnapshot, scope)).toBe("connection-1");
 
   const afterScopeChange = applyScopeChange(
     INITIAL_WORKSPACE_LIFECYCLE,
@@ -265,27 +264,26 @@ it("keeps Desktop webView === null viewKey consistent across nimi:scope-change a
   expect(afterScopeChange.viewKey).toBe("connection-1");
 
   // Same-tick nimi:state-change must NOT overwrite "connection-1" with identity.viewKey ("identity-1").
-  const afterStateChange = applySnapshotLifecycle(afterScopeChange, desktopSnapshot, scope);
+  const afterStateChange = applySnapshotLifecycle(afterScopeChange, desktopSnapshot);
   expect(afterStateChange.viewKey).toBe("connection-1");
-  expect(admittedWorkspace("desktop", desktopSnapshot, afterStateChange, scope)).toEqual({
+  expect(admittedWorkspace("desktop", desktopSnapshot, afterStateChange)).toEqual({
     key: "connection-1",
     prefix: "",
   });
-  expect(resolveWorkspace("desktop", desktopSnapshot, afterStateChange, scope)).toEqual({
+  expect(resolveWorkspace("desktop", desktopSnapshot, afterStateChange)).toEqual({
     kind: "account",
     key: "connection-1",
     prefix: "",
   });
 });
 
-it("preserves Hosted Web webView.viewKey ('web-1-1') across scope.viewKey ('connection-1' -> 'connection-2') reconnects", async () => {
+it("preserves Hosted Web view.viewKey ('web-1-1') across scope.viewKey ('connection-1' -> 'connection-2') reconnects", async () => {
   const {
     admittedWorkspace,
     applyScopeChange,
     applySnapshotLifecycle,
     bindWorkspace,
     INITIAL_WORKSPACE_LIFECYCLE,
-    resolveViewKey,
   } = await import("../app/nimi/workspace");
 
   const identitySignal = new AbortController().signal;
@@ -310,21 +308,22 @@ it("preserves Hosted Web webView.viewKey ('web-1-1') across scope.viewKey ('conn
       signal: identitySignal,
     },
     runtime: { status: "connected", scope: scope1 },
+    view: { viewKey: "web-1-1", scope: scope1 },
     webView: { viewKey: "web-1-1", scope: scope1 },
     busy: "none",
     issue: null,
+    revoked: false,
     pendingRevocation: false,
   };
 
-  expect(resolveViewKey(snap1, scope1)).toBe("web-1-1");
   let lifecycle = applyScopeChange(
     INITIAL_WORKSPACE_LIFECYCLE,
     { scope: scope1, viewKey: "web-1-1", retained: false, reason: "connected" },
     snap1,
   );
-  lifecycle = applySnapshotLifecycle(lifecycle, snap1, scope1);
+  lifecycle = applySnapshotLifecycle(lifecycle, snap1);
   expect(lifecycle.viewKey).toBe("web-1-1");
-  const firstView = admittedWorkspace("web", snap1, lifecycle, scope1)!;
+  const firstView = admittedWorkspace("web", snap1, lifecycle)!;
   expect(firstView).toEqual({ key: "web-1-1", prefix: "nextchat:acct-1:" });
   expect(bindWorkspace(firstView)).toBe(true);
 
@@ -332,6 +331,7 @@ it("preserves Hosted Web webView.viewKey ('web-1-1') across scope.viewKey ('conn
   const recoveringSnap: NimiAppSessionSnapshot = {
     ...snap1,
     runtime: { status: "recovering" },
+    view: { viewKey: "web-1-1", scope: null },
     webView: { viewKey: "web-1-1", scope: null },
   };
   lifecycle = applyScopeChange(
@@ -339,7 +339,7 @@ it("preserves Hosted Web webView.viewKey ('web-1-1') across scope.viewKey ('conn
     { scope: null, viewKey: "web-1-1", retained: true, reason: "transient-disconnect" },
     recoveringSnap,
   );
-  lifecycle = applySnapshotLifecycle(lifecycle, recoveringSnap, null);
+  lifecycle = applySnapshotLifecycle(lifecycle, recoveringSnap);
   expect(lifecycle.viewKey).toBe("web-1-1");
   expect(lifecycle.retained).toBe(true);
   expect(lifecycle.clearPrivateEpoch).toBe(0);
@@ -348,17 +348,17 @@ it("preserves Hosted Web webView.viewKey ('web-1-1') across scope.viewKey ('conn
   const snap2: NimiAppSessionSnapshot = {
     ...snap1,
     runtime: { status: "connected", scope: scope2 },
+    view: { viewKey: "web-1-1", scope: scope2 },
     webView: { viewKey: "web-1-1", scope: scope2 },
   };
-  expect(resolveViewKey(snap2, scope2)).toBe("web-1-1");
   lifecycle = applyScopeChange(
     lifecycle,
     { scope: scope2, viewKey: "web-1-1", retained: false, reason: "connected" },
     snap2,
   );
-  lifecycle = applySnapshotLifecycle(lifecycle, snap2, scope2);
+  lifecycle = applySnapshotLifecycle(lifecycle, snap2);
   expect(lifecycle.viewKey).toBe("web-1-1");
-  const secondView = admittedWorkspace("web", snap2, lifecycle, scope2)!;
+  const secondView = admittedWorkspace("web", snap2, lifecycle)!;
   expect(secondView).toEqual({ key: "web-1-1", prefix: "nextchat:acct-1:" });
   expect(bindWorkspace(secondView)).toBe(true);
 });
@@ -392,9 +392,11 @@ it("handles manual-disconnect -> nimi:state-change signed-out (with and without 
   const signedOutWithReason = applySnapshotLifecycle(manual, {
     identity: { status: "signed-out" },
     runtime: { status: "disconnected", reason: "signed-out" },
+    view: null,
     webView: null,
     busy: "none",
     issue: null,
+    revoked: false,
     pendingRevocation: false,
   });
   expect(signedOutWithReason.reason).toBe("signed-out");
@@ -405,9 +407,11 @@ it("handles manual-disconnect -> nimi:state-change signed-out (with and without 
   const signedOutWithoutReason = applySnapshotLifecycle(manual, {
     identity: { status: "signed-out" },
     runtime: { status: "disconnected" },
+    view: null,
     webView: null,
     busy: "none",
     issue: null,
+    revoked: false,
     pendingRevocation: false,
   });
   expect(signedOutWithoutReason.reason).toBe("signed-out");
@@ -419,9 +423,11 @@ it("handles manual-disconnect -> nimi:state-change signed-out (with and without 
       {
         identity: { status: "signed-out" },
         runtime: { status: "disconnected" },
+        view: null,
         webView: null,
         busy: "none",
         issue: null,
+        revoked: false,
         pendingRevocation: false,
       },
       signedOutWithoutReason,
@@ -432,9 +438,11 @@ it("handles manual-disconnect -> nimi:state-change signed-out (with and without 
   const lockedPending = applySnapshotLifecycle(connected, {
     identity: { status: "signed-out" },
     runtime: { status: "disconnected", reason: "signed-out" },
+    view: null,
     webView: null,
     busy: "none",
     issue: null,
+    revoked: true,
     pendingRevocation: true,
   });
   expect(lockedPending.revoked).toBe(true);
@@ -445,9 +453,11 @@ it("handles manual-disconnect -> nimi:state-change signed-out (with and without 
       {
         identity: { status: "signed-out" },
         runtime: { status: "disconnected", reason: "signed-out" },
+        view: null,
         webView: null,
         busy: "none",
         issue: null,
+        revoked: true,
         pendingRevocation: true,
       },
       lockedPending,
@@ -460,9 +470,11 @@ it("handles manual-disconnect -> nimi:state-change signed-out (with and without 
   const sameTickState = applySnapshotLifecycle(unexpectedRevoked, {
     identity: { status: "signed-out" },
     runtime: { status: "disconnected" },
+    view: null,
     webView: null,
     busy: "none",
     issue: null,
+    revoked: true,
     pendingRevocation: false,
   });
   expect(sameTickState.revoked).toBe(true);
@@ -470,9 +482,11 @@ it("handles manual-disconnect -> nimi:state-change signed-out (with and without 
   const clearedAfterExplicitSignOut = applySnapshotLifecycle(sameTickState, {
     identity: { status: "signed-out" },
     runtime: { status: "disconnected", reason: "signed-out" },
+    view: null,
     webView: null,
     busy: "none",
     issue: null,
+    revoked: false,
     pendingRevocation: false,
   });
   expect(clearedAfterExplicitSignOut.revoked).toBe(false);

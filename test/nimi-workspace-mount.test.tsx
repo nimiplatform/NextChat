@@ -58,7 +58,9 @@ const SIGNED_OUT_SNAPSHOT: NimiAppSessionSnapshot = {
   runtime: { status: "disconnected" },
   busy: "none",
   issue: null,
+  revoked: false,
   pendingRevocation: false,
+  view: null,
   webView: null,
 };
 
@@ -83,6 +85,19 @@ beforeEach(() => {
   db.clear();
   localStorage.clear();
   mockShell = null;
+});
+
+test("a late mount stays closed while revoked and opens guest Home after clean sign-out", async () => {
+  mockShell = createMockShell({ ...SIGNED_OUT_SNAPSHOT, revoked: true });
+  const view = render(<Workspace platform="web" />);
+  await act(async () => {});
+  expect(view.queryByTestId("nextchat-home")).toBeNull();
+  await act(async () => {
+    mockShell!.snapshot = SIGNED_OUT_SNAPSHOT;
+    mockShell!.dispatchEvent(new CustomEvent("nimi:state-change"));
+  });
+  await view.findByTestId("nextchat-home");
+  view.unmount();
 });
 
 test("Workspace renders Home in guest mode, isolates & purges private stores on revoke/sign-out, and reloads on cross-account switch", async () => {
@@ -125,9 +140,11 @@ test("Workspace renders Home in guest mode, isolates & purges private stores on 
       signal: new AbortController().signal,
     },
     runtime: { status: "connected", scope: scopeA },
+    view: { viewKey: "web-1-1", scope: scopeA },
     webView: { viewKey: "web-1-1", scope: scopeA },
     busy: "none",
     issue: null,
+    revoked: false,
     pendingRevocation: false,
   };
   await act(async () => {
@@ -175,6 +192,7 @@ test("Workspace renders Home in guest mode, isolates & purges private stores on 
   const manualDisconnectSnapshot: NimiAppSessionSnapshot = {
     ...accountASnapshot,
     runtime: { status: "disconnected", reason: "manual-disconnect" },
+    view: null,
     webView: null,
   };
   await act(async () => {
@@ -254,9 +272,11 @@ test("Workspace renders Home in guest mode, isolates & purges private stores on 
   const revokedPendingSnapshot: NimiAppSessionSnapshot = {
     identity: { status: "signed-out" },
     runtime: { status: "disconnected", reason: "signed-out" },
+    view: null,
     webView: null,
     busy: "none",
     issue: null,
+    revoked: true,
     pendingRevocation: true,
   };
   await act(async () => {
@@ -281,9 +301,11 @@ test("Workspace renders Home in guest mode, isolates & purges private stores on 
   const cleanSignedOut: NimiAppSessionSnapshot = {
     identity: { status: "signed-out" },
     runtime: { status: "disconnected", reason: "signed-out" },
+    view: null,
     webView: null,
     busy: "none",
     issue: null,
+    revoked: false,
     pendingRevocation: false,
   };
   await act(async () => {
@@ -322,9 +344,11 @@ test("Workspace renders Home in guest mode, isolates & purges private stores on 
       signal: new AbortController().signal,
     },
     runtime: { status: "connected", scope: scopeB },
+    view: { viewKey: "web-2-1", scope: scopeB },
     webView: { viewKey: "web-2-1", scope: scopeB },
     busy: "none",
     issue: null,
+    revoked: false,
     pendingRevocation: false,
   };
   await act(async () => {
