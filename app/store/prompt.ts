@@ -24,6 +24,7 @@ export const SearchService = {
 
   init(builtinPrompts: Prompt[], userPrompts: Prompt[]) {
     if (this.ready) {
+      this.setUserPrompts(userPrompts);
       return;
     }
     this.allPrompts = userPrompts.concat(builtinPrompts);
@@ -31,6 +32,15 @@ export const SearchService = {
     this.builtinEngine.setCollection(builtinPrompts);
     this.userEngine.setCollection(userPrompts);
     this.ready = true;
+  },
+
+  setUserPrompts(userPrompts: Prompt[]) {
+    this.allPrompts = userPrompts.concat(this.builtinPrompts);
+    this.userEngine.setCollection(userPrompts);
+  },
+
+  resetUserPrompts() {
+    this.setUserPrompts([]);
   },
 
   remove(id: string) {
@@ -56,7 +66,7 @@ export const usePromptStore = createPersistStore(
 
   (set, get) => ({
     add(prompt: Prompt) {
-      const prompts = get().prompts;
+      const prompts = { ...get().prompts };
       prompt.id = nanoid();
       prompt.isUser = true;
       prompt.createdAt = Date.now();
@@ -65,6 +75,7 @@ export const usePromptStore = createPersistStore(
       set(() => ({
         prompts: prompts,
       }));
+      SearchService.add(prompt);
 
       return prompt.id!;
     },
@@ -80,7 +91,7 @@ export const usePromptStore = createPersistStore(
     },
 
     remove(id: string) {
-      const prompts = get().prompts;
+      const prompts = { ...get().prompts };
       delete prompts[id];
 
       Object.entries(prompts).some(([key, prompt]) => {
@@ -116,7 +127,7 @@ export const usePromptStore = createPersistStore(
 
       SearchService.remove(id);
       updater(prompt);
-      const prompts = get().prompts;
+      const prompts = { ...get().prompts };
       prompts[id] = prompt;
       set(() => ({ prompts }));
       SearchService.add(prompt);
@@ -152,6 +163,12 @@ export const usePromptStore = createPersistStore(
         return;
       }
 
+      if (SearchService.ready) {
+        const userPrompts = usePromptStore.getState().getUserPrompts() ?? [];
+        SearchService.setUserPrompts(userPrompts);
+        return;
+      }
+
       import("../prompts.json")
         .then((module) => module.default)
         .then((res) => {
@@ -180,6 +197,15 @@ export const usePromptStore = createPersistStore(
             res.en.length + res.cn.length + res.tw.length;
           SearchService.init(allPromptsForSearch, userPrompts);
         });
+    },
+  },
+  {
+    createResetState: () => ({
+      counter: 0,
+      prompts: {} as Record<string, Prompt>,
+    }),
+    onReset: () => {
+      SearchService.resetUserPrompts();
     },
   },
 );

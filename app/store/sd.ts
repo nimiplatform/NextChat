@@ -1,6 +1,7 @@
 import { StoreKey } from "@/app/constant";
 import { generateImage } from "../nimi/generation";
-import { activeScope } from "../nimi/session";
+import { requireSlotRuntime } from "../nimi/session";
+import { NEXTCHAT_SLOT_IDS } from "../nimi/slots";
 import { blobDataUrl } from "../utils/chat";
 import { createPersistStore } from "@/app/utils/store";
 import { nanoid } from "nanoid";
@@ -51,20 +52,24 @@ export const useSdStore = createPersistStore<
         return id;
       },
       sendTask(data: any, okCall?: Function) {
-        data = { ...data, id: nanoid(), status: "running" };
-        set({ draw: [data, ..._get().draw] });
-        this.getNextId();
-        this.stabilityRequestCall(data);
-        okCall?.();
+        void (async () => {
+          const access = await requireSlotRuntime({
+            feature: "Image generation",
+            slotId: NEXTCHAT_SLOT_IDS.image,
+          });
+          if (!access.ok) return;
+          const task = { ...data, id: nanoid(), status: "running" };
+          set({ draw: [task, ..._get().draw] });
+          this.getNextId();
+          okCall?.();
+          await this.stabilityRequestCall(task, access.scope.signal);
+        })();
       },
-      async stabilityRequestCall(data: any) {
-        let lifetime: AbortSignal | undefined;
+      async stabilityRequestCall(data: any, lifetime?: AbortSignal) {
         try {
-          const scope = activeScope();
-          lifetime = scope.signal;
-          const image = await generateImage(data.params);
+          const image = await generateImage(data.params, lifetime);
           const img_data = await blobDataUrl(image);
-          scope.signal.throwIfAborted();
+          lifetime?.throwIfAborted();
           this.updateDraw({ ...data, status: "success", img_data });
         } catch (e) {
           if (lifetime?.aborted) return;
@@ -72,7 +77,7 @@ export const useSdStore = createPersistStore<
         }
       },
       updateDraw(_draw: any) {
-        const draw = _get().draw || [];
+        const draw = (_get().draw || []).slice();
         draw.some((item, index) => {
           if (item.id === _draw.id) {
             draw[index] = _draw;

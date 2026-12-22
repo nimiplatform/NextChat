@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   getNimiShell,
@@ -6,11 +6,28 @@ import {
   type NimiAppScope,
   type NimiAppSessionSnapshot,
   type NimiShellElement,
+  type NimiShellEvents,
 } from "@nimiplatform/app-shell";
-import { ChatModelContext } from "./chat-model";
-import { McpAvailabilityContext, useMcpAvailability } from "../mcp/availability";
-import { NEXTCHAT_SLOT_IDS } from "./slots";
-import { admittedWorkspace, bindWorkspace } from "./workspace";
+import { ChatControllerPool } from "../client/controller";
+import {
+  McpAvailabilityContext,
+  useMcpAvailability,
+} from "../mcp/availability";
+import {
+  purgePersistedStores,
+  rehydratePersistedStores,
+} from "../utils/store-registry";
+import {
+  activateWorkspace,
+  applyRevoked,
+  applyScopeChange,
+  applySnapshotLifecycle,
+  INITIAL_WORKSPACE_LIFECYCLE,
+  isRevocationReasonCode,
+  resolveWorkspace,
+  type WorkspaceBinding,
+  type WorkspaceLifecycleState,
+} from "./workspace";
 import "./kit.css";
 import "../styles/globals.scss";
 import "../styles/markdown.scss";
@@ -34,14 +51,20 @@ function useNimiShellState() {
     shell: NimiShellElement | null;
     snapshot: NimiAppSessionSnapshot;
     scope: NimiAppScope | null;
-    slotVersion: number;
+    lifecycle: WorkspaceLifecycleState;
   }>(() => {
     const shell = getNimiShell();
+    const snapshot = shell?.snapshot ?? EMPTY_SNAPSHOT;
+    const scope = shell?.scope ?? null;
     return {
       shell,
-      snapshot: shell?.snapshot ?? EMPTY_SNAPSHOT,
-      scope: shell?.scope ?? null,
-      slotVersion: 0,
+      snapshot,
+      scope,
+      lifecycle: applySnapshotLifecycle(
+        INITIAL_WORKSPACE_LIFECYCLE,
+        snapshot,
+        scope,
+      ),
     };
   });
 
@@ -50,26 +73,42 @@ function useNimiShellState() {
     let detach: (() => void) | null = null;
 
     const bind = (el: NimiShellElement) => {
-      const sync = (bumpSlot = false) => {
+      const onState = () => {
         setState((prev) => ({
           shell: el,
           snapshot: el.snapshot,
           scope: el.scope,
-          slotVersion: bumpSlot ? prev.slotVersion + 1 : prev.slotVersion,
+          lifecycle: applySnapshotLifecycle(
+            prev.lifecycle,
+            el.snapshot,
+            el.scope,
+          ),
         }));
       };
-      const onState = () => sync(false);
-      const onSlot = (event: CustomEvent<{ slotId: string }>) => {
-        if (event.detail.slotId === NEXTCHAT_SLOT_IDS.main) sync(true);
+      const onScopeChange = (event: NimiShellEvents["nimi:scope-change"]) => {
+        setState((prev) => ({
+          shell: el,
+          snapshot: el.snapshot,
+          scope: event.detail.scope,
+          lifecycle: applyScopeChange(prev.lifecycle, event.detail, el.snapshot),
+        }));
       };
-      sync();
+      const onRevoked = () => {
+        setState((prev) => ({
+          shell: el,
+          snapshot: el.snapshot,
+          scope: null,
+          lifecycle: applyRevoked(prev.lifecycle),
+        }));
+      };
+      onState();
       el.addEventListener("nimi:state-change", onState);
-      el.addEventListener("nimi:scope-change", onState);
-      el.addEventListener("nimi:slot-change", onSlot);
+      el.addEventListener("nimi:scope-change", onScopeChange);
+      el.addEventListener("nimi:revoked", onRevoked);
       detach = () => {
         el.removeEventListener("nimi:state-change", onState);
-        el.removeEventListener("nimi:scope-change", onState);
-        el.removeEventListener("nimi:slot-change", onSlot);
+        el.removeEventListener("nimi:scope-change", onScopeChange);
+        el.removeEventListener("nimi:revoked", onRevoked);
       };
     };
 
@@ -93,69 +132,129 @@ function useNimiShellState() {
   return state;
 }
 
-function Workspace({ platform }: { platform: "desktop" | "web" }) {
-  const { shell, snapshot, scope, slotVersion } = useNimiShellState();
-  const mcpEnabled = useMcpAvailability(scope);
-  const [model, setModel] = useState<
-    "checking" | "missing" | "blocked" | "ready" | "unavailable"
-  >("checking");
+export function Workspace({
+  platform,
+  onReload,
+}: {
+  platform: "desktop" | "web";
+  onReload?: () => void;
+}) {
+  const { snapshot, scope, lifecycle } = useNimiShellState();
+  const mcpEnabled = useMcpAvailability(scope, lifecycle.clearPrivateEpoch);
+
+  const target = resolveWorkspace(platform, snapshot, lifecycle, scope);
+  const targetKind = target?.kind ?? null;
+  const targetKey = target?.key ?? null;
+  const targetPrefix = target?.prefix ?? null;
+  const clearEpoch = lifecycle.clearPrivateEpoch;
+
+  const [bound, setBound] = useState<{
+    workspace: WorkspaceBinding;
+    epoch: number;
+  } | null>(null);
+  const boundRef = useRef<{
+    workspace: WorkspaceBinding;
+    epoch: number;
+  } | null>(null);
+  const transitionRef = useRef(0);
+  const transitionQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const lastClearEpochRef = useRef(clearEpoch);
+
+  const matchesTarget =
+    target !== null &&
+    bound !== null &&
+    bound.workspace.kind === target.kind &&
+    bound.workspace.key === target.key &&
+    bound.workspace.prefix === target.prefix &&
+    bound.epoch === clearEpoch;
 
   useEffect(() => {
-    if (!scope) return;
-    let active = true;
-    setModel("checking");
-    scope.client.aiConfig
-      .get({ slotId: NEXTCHAT_SLOT_IDS.main })
-      .then(
-        ({ effectiveSelections }) => {
-          if (active) {
-            setModel(
-              effectiveSelections.find(
-                (item) => item.capabilityContract === "text.generate",
-              )?.state ?? "missing",
-            );
-          }
-        },
-        () => {
-          if (active) setModel("unavailable");
-        },
-      );
-    return () => {
-      active = false;
-    };
-  }, [scope, slotVersion]);
-
-  const view = admittedWorkspace(platform, snapshot);
-  const [bound, setBound] = useState<typeof view>(null);
-  useEffect(() => {
-    const next = admittedWorkspace(platform, snapshot);
-    if (next && !bindWorkspace(next)) {
-      window.location.reload();
+    const next: WorkspaceBinding | null =
+      targetKind && targetKey !== null && targetPrefix !== null
+        ? { kind: targetKind, key: targetKey, prefix: targetPrefix }
+        : null;
+    const prevBound = boundRef.current;
+    const alreadyBound =
+      next !== null &&
+      prevBound !== null &&
+      prevBound.workspace.kind === next.kind &&
+      prevBound.workspace.key === next.key &&
+      prevBound.workspace.prefix === next.prefix &&
+      prevBound.epoch === clearEpoch;
+    if (alreadyBound) {
       return;
     }
-    setBound(next);
-  }, [platform, snapshot]);
+
+    const transitionId = ++transitionRef.current;
+    const shouldPurge =
+      prevBound !== null ||
+      clearEpoch > lastClearEpochRef.current ||
+      next === null;
+    lastClearEpochRef.current = clearEpoch;
+
+    if (shouldPurge) {
+      ChatControllerPool.stopAll();
+      purgePersistedStores();
+    }
+
+    if (!next) {
+      activateWorkspace(null);
+      boundRef.current = null;
+      setBound(null);
+      const cleanup = transitionQueueRef.current.then(() => {
+        if (transitionId !== transitionRef.current) return;
+        ChatControllerPool.stopAll();
+        purgePersistedStores();
+        activateWorkspace(null);
+      });
+      transitionQueueRef.current = cleanup.catch(() => {});
+      return;
+    }
+
+    const run = transitionQueueRef.current.then(async () => {
+      if (transitionId !== transitionRef.current) return;
+      if (shouldPurge) {
+        ChatControllerPool.stopAll();
+        purgePersistedStores();
+      }
+      if (!activateWorkspace(next)) {
+        ChatControllerPool.stopAll();
+        purgePersistedStores();
+        activateWorkspace(null);
+        boundRef.current = null;
+        setBound(null);
+        (onReload ?? (() => window.location.reload()))();
+        return;
+      }
+      await rehydratePersistedStores();
+      if (transitionId !== transitionRef.current) return;
+      const committed = { workspace: next, epoch: clearEpoch };
+      boundRef.current = committed;
+      setBound(committed);
+    });
+    transitionQueueRef.current = run.catch(() => {});
+  }, [targetKind, targetKey, targetPrefix, clearEpoch, onReload]);
+
+  const isRevoked =
+    snapshot.pendingRevocation ||
+    isRevocationReasonCode(snapshot.issue?.reasonCode) ||
+    lifecycle.revoked;
 
   return (
     <main className="nextchat-product">
-      {view && bound?.key === view.key && bound.prefix === view.prefix ? (
-        <div className="nextchat-workspace" key={view.key}>
-          <Suspense fallback={<p>NextChat…</p>}>
-            <ChatModelContext.Provider
-              value={{
-                state: scope ? model : "disconnected",
-                open: () => shell?.openCenter({
-                  section: "models",
-                  slotId: NEXTCHAT_SLOT_IDS.main,
-                }),
-              }}
-            >
-              <McpAvailabilityContext.Provider value={mcpEnabled}>
-                <Home />
-              </McpAvailabilityContext.Provider>
-            </ChatModelContext.Provider>
+      {matchesTarget ? (
+        <div
+          className="nextchat-workspace"
+          key={`${target.kind}:${target.key}`}
+        >
+          <Suspense fallback={<div className="nextchat-loading">NextChat…</div>}>
+            <McpAvailabilityContext.Provider value={mcpEnabled}>
+              <Home />
+            </McpAvailabilityContext.Provider>
           </Suspense>
         </div>
+      ) : !isRevoked && (snapshot.identity.status === "checking" || target !== null) ? (
+        <div className="nextchat-loading">NextChat…</div>
       ) : null}
     </main>
   );

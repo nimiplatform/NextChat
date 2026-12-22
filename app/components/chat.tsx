@@ -98,8 +98,9 @@ import { getClientConfig } from "../config/client";
 import { MultimodalContent } from "../client/api";
 import { createTTSPlayer } from "../utils/audio";
 import { useContext } from "react";
-import { ChatModelContext } from "../nimi/chat-model";
 import { synthesize } from "../nimi/generation";
+import { requireSlotRuntime } from "../nimi/session";
+import { NEXTCHAT_SLOT_IDS } from "../nimi/slots";
 
 import { isEmpty } from "lodash-es";
 import { RealtimeChat } from "@/app/components/realtime-chat";
@@ -778,10 +779,15 @@ export function ShortcutKeyModal(props: { onClose: () => void }) {
 }
 
 function ChatSessionView() {
-  const model = useContext(ChatModelContext);
-  const submitDisabled = model?.state !== "ready";
-  const zh = navigator.language.startsWith("zh");
   type RenderMessage = ChatMessage & { preview?: boolean };
+  const mountedRef = useRef(true);
+  const submittingRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const chatStore = useChatStore();
   const session = chatStore.currentSession();
@@ -898,7 +904,7 @@ function ChatSessionView() {
     }
   };
 
-  const doSubmit = (userInput: string) => {
+  const doSubmit = async (userInput: string) => {
     if (userInput.trim() === "" && isEmpty(attachImages)) return;
     const matchCommand = chatCommands.match(userInput);
     if (matchCommand.matched) {
@@ -907,17 +913,37 @@ function ChatSessionView() {
       matchCommand.invoke();
       return;
     }
-    if (submitDisabled) return;
-    setIsLoading(true);
-    chatStore
-      .onUserInput(userInput, attachImages)
-      .then(() => setIsLoading(false));
-    setAttachImages([]);
-    chatStore.setLastInput(userInput);
-    setUserInput("");
-    setPromptHints([]);
-    if (!isMobileScreen) inputRef.current?.focus();
-    setAutoScroll(true);
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    try {
+      const access = await requireSlotRuntime({
+        feature: "Chat",
+        slotId: NEXTCHAT_SLOT_IDS.main,
+      });
+      if (!mountedRef.current) return;
+      if (!access.ok) {
+        if (!access.prompted) {
+          showToast("NextChat needs a connection to Nimi.");
+        }
+        return;
+      }
+      if (access.scope.signal.aborted) return;
+      setIsLoading(true);
+      const imagesToSend = attachImages;
+      chatStore
+        .onUserInput(userInput, imagesToSend, false, access.scope)
+        .finally(() => {
+          if (mountedRef.current) setIsLoading(false);
+        });
+      setAttachImages([]);
+      chatStore.setLastInput(userInput);
+      setUserInput("");
+      setPromptHints([]);
+      if (!isMobileScreen) inputRef.current?.focus();
+      setAutoScroll(true);
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
   const onPromptSelect = (prompt: RenderPrompt) => {
@@ -981,7 +1007,7 @@ function ChatSessionView() {
       return;
     }
     if (shouldSubmit(e) && promptHints.length === 0) {
-      doSubmit(userInput);
+      void doSubmit(userInput);
       e.preventDefault();
     }
   };
@@ -1008,13 +1034,14 @@ function ChatSessionView() {
     deleteMessage(msgId);
   };
 
-  const onResend = (message: ChatMessage) => {
-    if (submitDisabled) return;
+  const onResend = async (message: ChatMessage) => {
+    if (submittingRef.current) return;
     // when it is resending a message
     // 1. for a user's message, find the next bot response
     // 2. for a bot's message, find the last user's input
-    // 3. delete original user input and bot's message
-    // 4. resend the user's input
+    // 3. gate runtime on demand before mutating messages
+    // 4. delete original user input and bot's message
+    // 5. resend the user's input
 
     const resendingIndex = session.messages.findIndex(
       (m) => m.id === message.id,
@@ -1053,16 +1080,38 @@ function ChatSessionView() {
       return;
     }
 
-    // delete the original messages
-    deleteMessage(userMessage.id);
-    deleteMessage(botMessage?.id);
+    submittingRef.current = true;
+    try {
+      const access = await requireSlotRuntime({
+        feature: "Retry message",
+        slotId: NEXTCHAT_SLOT_IDS.main,
+      });
+      if (!mountedRef.current) return;
+      if (!access.ok) {
+        if (!access.prompted) {
+          showToast("NextChat needs a connection to Nimi.");
+        }
+        return;
+      }
+      if (access.scope.signal.aborted) return;
 
-    // resend the message
-    setIsLoading(true);
-    const textContent = getMessageTextContent(userMessage);
-    const images = getMessageImages(userMessage);
-    chatStore.onUserInput(textContent, images).then(() => setIsLoading(false));
-    inputRef.current?.focus();
+      // delete the original messages only after runtime access is confirmed
+      deleteMessage(userMessage.id);
+      deleteMessage(botMessage?.id);
+
+      // resend the message
+      setIsLoading(true);
+      const textContent = getMessageTextContent(userMessage);
+      const images = getMessageImages(userMessage);
+      chatStore
+        .onUserInput(textContent, images, false, access.scope)
+        .finally(() => {
+          if (mountedRef.current) setIsLoading(false);
+        });
+      inputRef.current?.focus();
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
   const onPinMessage = (message: ChatMessage) => {
@@ -1080,29 +1129,85 @@ function ChatSessionView() {
 
   const [speechStatus, setSpeechStatus] = useState(false);
   const [speechLoading, setSpeechLoading] = useState(false);
+  const speechControllerRef = useRef<AbortController | null>(null);
+  const speechDetachAbortRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      speechDetachAbortRef.current?.();
+      speechDetachAbortRef.current = null;
+      speechControllerRef.current?.abort();
+      speechControllerRef.current = null;
+      ttsPlayer.stop();
+    };
+  }, []);
 
   async function openaiSpeech(text: string) {
-    if (speechStatus) {
+    if (speechStatus || speechLoading) {
+      speechDetachAbortRef.current?.();
+      speechDetachAbortRef.current = null;
+      speechControllerRef.current?.abort();
+      speechControllerRef.current = null;
       ttsPlayer.stop();
       setSpeechStatus(false);
-    } else {
-      const config = useAppConfig.getState();
-      setSpeechLoading(true);
-      try {
-        ttsPlayer.init();
-        const { markdownToTxt } = await import("markdown-to-txt");
-        const audio = await synthesize(
-          markdownToTxt(text),
-          config.ttsConfig.speed,
-        );
-        setSpeechStatus(true);
-        await ttsPlayer.play(audio, () => setSpeechStatus(false));
-      } catch (e) {
-        showToast(String(e));
-        setSpeechStatus(false);
-      } finally {
-        setSpeechLoading(false);
+      setSpeechLoading(false);
+      return;
+    }
+    const access = await requireSlotRuntime({
+      feature: "Read-aloud speech",
+      slotId: NEXTCHAT_SLOT_IDS.speech,
+    });
+    if (!access.ok) {
+      if (!access.prompted) {
+        showToast("NextChat needs a connection to Nimi.");
       }
+      return;
+    }
+    const config = useAppConfig.getState();
+    const controller = new AbortController();
+    speechControllerRef.current = controller;
+    const onScopeAbort = () => {
+      controller.abort();
+      ttsPlayer.stop();
+      setSpeechStatus(false);
+      setSpeechLoading(false);
+    };
+    access.scope.signal.addEventListener("abort", onScopeAbort, { once: true });
+    speechDetachAbortRef.current = () => {
+      access.scope.signal.removeEventListener("abort", onScopeAbort);
+    };
+    setSpeechLoading(true);
+    try {
+      ttsPlayer.init();
+      const { markdownToTxt } = await import("markdown-to-txt");
+      const audio = await synthesize(
+        markdownToTxt(text),
+        config.ttsConfig.speed,
+        controller.signal,
+      );
+      if (controller.signal.aborted || access.scope.signal.aborted) {
+        ttsPlayer.stop();
+        return;
+      }
+      setSpeechStatus(true);
+      await ttsPlayer.play(audio, () => {
+        speechDetachAbortRef.current?.();
+        speechDetachAbortRef.current = null;
+        setSpeechStatus(false);
+      });
+    } catch (e) {
+      speechDetachAbortRef.current?.();
+      speechDetachAbortRef.current = null;
+      ttsPlayer.stop();
+      if (!controller.signal.aborted && !access.scope.signal.aborted) {
+        showToast(String(e));
+      }
+      setSpeechStatus(false);
+    } finally {
+      if (speechControllerRef.current === controller) {
+        speechControllerRef.current = null;
+      }
+      setSpeechLoading(false);
     }
   }
 
@@ -1218,7 +1323,7 @@ function ChatSessionView() {
   useCommand({
     fill: setUserInput,
     submit: (text) => {
-      doSubmit(text);
+      void doSubmit(text);
     },
   });
 
@@ -1437,8 +1542,20 @@ function ChatSessionView() {
                 bordered
                 title={Locale.Chat.Actions.RefreshTitle}
                 onClick={() => {
-                  showToast(Locale.Chat.Actions.RefreshToast);
-                  chatStore.summarizeSession(true, session);
+                  void (async () => {
+                    const access = await requireSlotRuntime({
+                      feature: "Summarize title",
+                      slotId: NEXTCHAT_SLOT_IDS.main,
+                    });
+                    if (!access.ok) {
+                      if (!access.prompted) {
+                        showToast("NextChat needs a connection to Nimi.");
+                      }
+                      return;
+                    }
+                    showToast(Locale.Chat.Actions.RefreshToast);
+                    chatStore.summarizeSession(true, session);
+                  })();
                 }}
               />
             </div>
@@ -1605,7 +1722,7 @@ function ChatSessionView() {
                                       <ChatAction
                                         text={Locale.Chat.Actions.Retry}
                                         icon={<ResetIcon />}
-                                        onClick={() => onResend(message)}
+                                        onClick={() => void onResend(message)}
                                       />
 
                                       <ChatAction
@@ -1763,14 +1880,6 @@ function ChatSessionView() {
                 })}
             </div>
             <div className={styles["chat-input-panel"]}>
-              {model && submitDisabled && <div className="nextchat-model-status" role="status">
-                {model.state === "disconnected" ? (zh ? "连接恢复后可发送，草稿仍可编辑。" : "You can edit your draft while reconnecting.")
-                  : model.state === "checking" ? (zh ? "正在检查文本模型…" : "Checking the text model…")
-                  : <>
-                      {model.state === "missing" ? (zh ? "尚未配置文本模型。" : "Choose a text model to send a message.") : (zh ? "文本模型当前不可用。" : "The text model is unavailable.")}
-                      <button type="button" onClick={model.open}>{zh ? "设置模型" : "Configure model"}</button>
-                    </>}
-              </div>}
               <PromptHints
                 prompts={promptHints}
                 onPromptSelect={onPromptSelect}
@@ -1848,12 +1957,11 @@ function ChatSessionView() {
                   </div>
                 )}
                 <IconButton
-                  disabled={submitDisabled}
                   icon={<SendWhiteIcon />}
                   text={Locale.Chat.Send}
                   className={styles["chat-input-send"]}
                   type="primary"
-                  onClick={() => doSubmit(userInput)}
+                  onClick={() => void doSubmit(userInput)}
                 />
               </label>
             </div>

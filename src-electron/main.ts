@@ -1,5 +1,5 @@
 import path from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   app,
@@ -42,6 +42,16 @@ const IS_PRODUCTION_BUNDLE =
   __NIMI_ELECTRON_PRODUCTION__;
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(currentDir, "..");
+const APP_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(
+      readFileSync(path.join(appRoot, "package.json"), "utf8"),
+    ) as { version?: string };
+    return pkg.version || "2.16.2";
+  } catch {
+    return "2.16.2";
+  }
+})();
 const appIconPath = path.join(
   currentDir,
   process.platform === "win32"
@@ -73,7 +83,7 @@ if (process.platform === "win32") {
   );
 }
 const chromeHost = createNimiElectronAppChromeHost({
-  metadata: { name: "NextChat", version: "2.16.1" },
+  metadata: { name: "NextChat", version: APP_VERSION },
   titleBarStyle: "native",
   allowedRendererUrls,
   app,
@@ -120,7 +130,7 @@ void app.whenReady().then(async () => {
       ]),
     ),
     onSessionReady: (services) => {
-      if (!mcp) mcp = serveMcp(services);
+      if (!mcp) mcp = serveMcp(services, APP_VERSION);
     },
     onSessionInvalidated: () => {
       mcp?.stop();

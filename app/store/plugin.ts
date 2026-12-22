@@ -1,5 +1,6 @@
 import { OpenAPIClientAxios } from "openapi-client-axios";
 import { StoreKey } from "../constant";
+import { activeWorkspace } from "../nimi/workspace";
 import { nanoid } from "nanoid";
 import { createPersistStore } from "../utils/store";
 import yaml from "js-yaml";
@@ -171,7 +172,7 @@ export const usePluginStore = createPersistStore(
 
   (set, get) => ({
     create(plugin?: Partial<Plugin>) {
-      const plugins = get().plugins;
+      const plugins = { ...get().plugins };
       const id = plugin?.id || nanoid();
       plugins[id] = {
         ...createEmptyPlugin(),
@@ -185,7 +186,7 @@ export const usePluginStore = createPersistStore(
       return plugins[id];
     },
     updatePlugin(id: string, updater: (plugin: Plugin) => void) {
-      const plugins = get().plugins;
+      const plugins = { ...get().plugins };
       const plugin = plugins[id];
       if (!plugin) return;
       const updatePlugin = { ...plugin };
@@ -196,7 +197,7 @@ export const usePluginStore = createPersistStore(
       get().markUpdate();
     },
     delete(id: string) {
-      const plugins = get().plugins;
+      const plugins = { ...get().plugins };
       delete plugins[id];
       set(() => ({ plugins }));
       get().markUpdate();
@@ -232,9 +233,12 @@ export const usePluginStore = createPersistStore(
         return;
       }
 
+      const targetWorkspace = activeWorkspace();
       void import("../plugins.json").then(async ({ default: catalog }) => {
+        if (activeWorkspace() !== targetWorkspace) return;
         await Promise.all(
           catalog.map(async (item) => {
+            if (activeWorkspace() !== targetWorkspace) return;
             const existing = state.get(item.id);
             if (existing?.title && !item.definition) return;
             try {
@@ -246,7 +250,7 @@ export const usePluginStore = createPersistStore(
                   throw new Error("Schema download failed: " + response.status);
                 content = await response.text();
               }
-              if (!content) return;
+              if (!content || activeWorkspace() !== targetWorkspace) return;
               const schema = yaml.load(content) as {
                 info: { title: string; version: string };
               };
@@ -267,6 +271,14 @@ export const usePluginStore = createPersistStore(
           }),
         );
       });
+    },
+  },
+  {
+    createResetState: () => ({
+      plugins: {} as Record<string, Plugin>,
+    }),
+    onReset: () => {
+      FunctionToolService.tools = {};
     },
   },
 );

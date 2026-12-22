@@ -1,8 +1,15 @@
+import {
+  purgePersistedStores,
+  registerPersistedStore,
+  rehydratePersistedStores,
+} from "./store-registry";
 import { create } from "zustand";
 import { combine, persist, createJSONStorage } from "zustand/middleware";
 import { Updater } from "../typing";
 import { deepClone } from "./clone";
 import { indexedDBStorage } from "@/app/utils/indexedDB-storage";
+
+export { purgePersistedStores, rehydratePersistedStores };
 
 type SecondParam<T> = T extends (
   _f: infer _F,
@@ -26,6 +33,11 @@ type SetStoreState<T> = (
   replace?: boolean | undefined,
 ) => void;
 
+export type PersistStoreLifecycleHooks<T> = {
+  createResetState?: () => T;
+  onReset?: () => void;
+};
+
 export function createPersistStore<T extends object, M>(
   state: T,
   methods: (
@@ -33,7 +45,9 @@ export function createPersistStore<T extends object, M>(
     get: () => T & MakeUpdater<T>,
   ) => M,
   persistOptions: SecondParam<typeof persist<T & M & MakeUpdater<T>>>,
+  lifecycleHooks?: PersistStoreLifecycleHooks<T>,
 ) {
+  const initialStateSnapshot = deepClone(state) as T;
   persistOptions.storage = createJSONStorage(() => indexedDBStorage);
   const initializeStore = persistOptions.onRehydrateStorage;
   persistOptions.onRehydrateStorage = () => (state, error) => {
@@ -42,11 +56,11 @@ export function createPersistStore<T extends object, M>(
     initializeStore?.(state);
   };
 
-  return create(
+  const store = create(
     persist(
       combine(
         {
-          ...state,
+          ...(deepClone(initialStateSnapshot) as T),
           lastUpdateTime: 0,
           _hasHydrated: false,
         },
@@ -76,4 +90,24 @@ export function createPersistStore<T extends object, M>(
       persistOptions as any,
     ),
   );
+
+  registerPersistedStore({
+    name: persistOptions.name,
+    reset() {
+      const nextInitial = lifecycleHooks?.createResetState
+        ? lifecycleHooks.createResetState()
+        : (deepClone(initialStateSnapshot) as T);
+      store.setState({
+        ...nextInitial,
+        lastUpdateTime: 0,
+        _hasHydrated: false,
+      } as Partial<T & M & MakeUpdater<T>>);
+      lifecycleHooks?.onReset?.();
+    },
+    async rehydrate() {
+      await store.persist.rehydrate();
+    },
+  });
+
+  return store;
 }

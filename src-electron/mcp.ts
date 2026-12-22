@@ -1,6 +1,7 @@
 import { getMcpChildEnvironment } from "./mcp-env.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { isNimiStorageNotFoundError } from "@nimiplatform/sdk/app";
 import { dialog } from "electron";
 import { z } from "zod";
 import type { NimiElectronAppBusinessServices } from "@nimiplatform/kit/shell/electron/main";
@@ -27,7 +28,10 @@ const inputSchema = z
 const operations = ["list", "call"] as const;
 const file = "mcp/servers.json";
 
-export function serveMcp(services: NimiElectronAppBusinessServices) {
+export function serveMcp(
+  services: NimiElectronAppBusinessServices,
+  appVersion = "2.16.2",
+) {
   const controller = new AbortController();
   const signal = controller.signal;
   const clients = new Map<string, Client>();
@@ -44,7 +48,7 @@ export function serveMcp(services: NimiElectronAppBusinessServices) {
   async function startClient(id: string) {
     const cfg = configs[id];
     if (!cfg || cfg.status === "paused") return;
-    const client = new Client({ name: "NextChat", version: "2.16.1" });
+    const client = new Client({ name: "NextChat", version: appVersion });
     try {
       const env = getMcpChildEnvironment(cfg.env);
       await client.connect(
@@ -177,8 +181,7 @@ export function serveMcp(services: NimiElectronAppBusinessServices) {
         (await services.storage.readJson(file)).value,
       );
     } catch (e) {
-      const code = (e as { reasonCode?: string }).reasonCode;
-      if (code !== "NOT_FOUND" && code !== "not-found") throw e;
+      if (!isNimiStorageNotFoundError(e)) throw e;
     }
     for (const id of Object.keys(configs)) {
       signal.throwIfAborted();

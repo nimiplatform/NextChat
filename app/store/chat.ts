@@ -1,3 +1,4 @@
+import type { NimiAppScope } from "@nimiplatform/app-shell";
 import { getMessageTextContent, safeLocalStorage, trimTopic } from "../utils";
 
 import { indexedDBStorage } from "@/app/utils/indexedDB-storage";
@@ -19,6 +20,9 @@ import {
   StoreKey,
 } from "../constant";
 import Locale, { getLang } from "../locales";
+import { requireSlotRuntime } from "../nimi/session";
+import { NEXTCHAT_SLOT_IDS } from "../nimi/slots";
+import { isGuestWorkspace } from "../nimi/workspace";
 import { prettyObject } from "../utils/format";
 import { createPersistStore } from "../utils/store";
 import { estimateTokenLength } from "../utils/token";
@@ -104,6 +108,71 @@ function createEmptySession(): ChatSession {
     lastSummarizeIndex: 0,
 
     mask: createEmptyMask(),
+  };
+}
+
+export function createGuestExampleSession(): ChatSession {
+  const lang = getLang();
+  const isZh = lang === "cn" || lang === "tw";
+  const now = new Date().toLocaleString();
+  const systemMessage = createMessage({
+    id: "guest-example-system",
+    role: "system",
+    content: isZh
+      ? "你是一位简洁细腻的写作助手，擅长把生活瞬间写成自然、克制、有画面感的短句和配文。"
+      : "You are a concise writing assistant who turns everyday scenes into vivid, natural captions and short notes.",
+    date: "",
+  });
+  const userMessage = createMessage({
+    id: "guest-example-user",
+    role: "user",
+    content: isZh
+      ? "帮我为雨后庭院的照片写三句不同风格的配文，围绕青石阶和落叶。"
+      : "Write three short photo caption options for a rain-washed courtyard with stone steps and fallen leaves.",
+    date: now,
+  });
+  const assistantMessage = createMessage({
+    id: "guest-example-assistant",
+    role: "assistant",
+    model: "Nimi",
+    content: isZh
+      ? [
+          "这里有三段不同语气的配文示例，你可以直接编辑、导出记录，或在「面具」中调整角色提示词：",
+          "",
+          "1. **克制留白**：雨停之后，青石阶还留着水光，几片秋叶轻轻停在台阶边。",
+          "2. **温柔叙事**：一阵午后小雨把庭院洗得很安静，石阶上的落叶像是刚写下的句点。",
+          "3. **简短日记**：雨后院子，湿润的青石阶和刚落下的叶子。",
+        ].join("\n")
+      : [
+          "Here are three sample caption directions. You can edit messages, customize prompt masks, or export this transcript right away:",
+          "",
+          "1. **Quiet & minimal**: Rain-washed stone steps holding the last afternoon light and a few fallen leaves.",
+          "2. **Warm & reflective**: The courtyard slows down after a shower—wet stone, cool air, and leaves resting on every step.",
+          "3. **Short journal**: After the rain: damp stone steps and autumn leaves.",
+        ].join("\n"),
+    date: now,
+  });
+  const mask = createEmptyMask();
+  mask.id = "guest-example-mask";
+  mask.avatar = "270d-fe0f";
+  mask.name = isZh ? "写作配文助手" : "Caption Writer";
+  mask.context = [systemMessage];
+
+  return {
+    id: "guest-example-session",
+    topic: isZh ? "示例对话：庭院配文助手" : "Example: Photo Caption Helper",
+    memoryPrompt: "",
+    messages: [userMessage, assistantMessage],
+    stat: {
+      tokenCount: 0,
+      wordCount: 0,
+      charCount:
+        getMessageTextContent(userMessage).length +
+        getMessageTextContent(assistantMessage).length,
+    },
+    lastUpdate: Date.now(),
+    lastSummarizeIndex: 0,
+    mask,
   };
 }
 
@@ -341,7 +410,22 @@ export const useChatStore = createPersistStore(
         content: string,
         attachImages?: string[],
         isMcpResponse?: boolean,
+        precheckedScope?: NimiAppScope,
       ) {
+        let scope = precheckedScope;
+        if (!scope) {
+          const access = await requireSlotRuntime({
+            feature: "Chat",
+            slotId: NEXTCHAT_SLOT_IDS.main,
+          });
+          if (!access.ok) {
+            return false;
+          }
+          scope = access.scope;
+        }
+        if (scope.signal.aborted) {
+          return false;
+        }
         const session = get().currentSession();
         const modelConfig = session.mask.modelConfig;
 
@@ -479,6 +563,7 @@ export const useChatStore = createPersistStore(
             );
           },
         });
+        return true;
       },
 
       getMemoryPrompt() {
@@ -624,23 +709,30 @@ export const useChatStore = createPersistStore(
                 content: Locale.Store.Prompt.Topic,
               }),
             );
-          api.llm.chat({
-            messages: topicMessages,
-            config: {
-              model,
-              stream: false,
-              providerName,
-            },
-            onFinish(message) {
-              if (message) {
-                get().updateTargetSession(
-                  session,
-                  (session) =>
-                    (session.topic =
-                      message.length > 0 ? trimTopic(message) : DEFAULT_TOPIC),
-                );
-              }
-            },
+          void requireSlotRuntime({
+            feature: refreshTitle ? "Summarize title" : "Summarize conversation",
+            slotId: NEXTCHAT_SLOT_IDS.main,
+            silent: !refreshTitle,
+          }).then((access) => {
+            if (!access.ok || access.scope.signal.aborted) return;
+            api.llm.chat({
+              messages: topicMessages,
+              config: {
+                model,
+                stream: false,
+                providerName,
+              },
+              onFinish(message) {
+                if (message) {
+                  get().updateTargetSession(
+                    session,
+                    (session) =>
+                      (session.topic =
+                        message.length > 0 ? trimTopic(message) : DEFAULT_TOPIC),
+                  );
+                }
+              },
+            });
           });
         }
         const summarizeIndex = Math.max(
@@ -682,34 +774,41 @@ export const useChatStore = createPersistStore(
            * this param is just shit
            **/
           const { max_tokens, ...modelcfg } = modelConfig;
-          api.llm.chat({
-            messages: toBeSummarizedMsgs.concat(
-              createMessage({
-                role: "system",
-                content: Locale.Store.Prompt.Summarize,
-                date: "",
-              }),
-            ),
-            config: {
-              ...modelcfg,
-              model,
-              providerName,
-            },
-            onUpdate(message) {
-              session.memoryPrompt = message;
-            },
-            onFinish(message) {
-              if (message) {
-                console.log("[Memory] ", message);
-                get().updateTargetSession(session, (session) => {
-                  session.lastSummarizeIndex = lastSummarizeIndex;
-                  session.memoryPrompt = message; // Update the memory prompt for stored it in local storage
-                });
-              }
-            },
-            onError(err) {
-              console.error("[Summarize] ", err);
-            },
+          void requireSlotRuntime({
+            feature: "Summarize conversation",
+            slotId: NEXTCHAT_SLOT_IDS.main,
+            silent: true,
+          }).then((access) => {
+            if (!access.ok || access.scope.signal.aborted) return;
+            api.llm.chat({
+              messages: toBeSummarizedMsgs.concat(
+                createMessage({
+                  role: "system",
+                  content: Locale.Store.Prompt.Summarize,
+                  date: "",
+                }),
+              ),
+              config: {
+                ...modelcfg,
+                model,
+                providerName,
+              },
+              onUpdate(message) {
+                session.memoryPrompt = message;
+              },
+              onFinish(message) {
+                if (message) {
+                  console.log("[Memory] ", message);
+                  get().updateTargetSession(session, (session) => {
+                    session.lastSummarizeIndex = lastSummarizeIndex;
+                    session.memoryPrompt = message; // Update the memory prompt for stored it in local storage
+                  });
+                }
+              },
+              onError(err) {
+                console.error("[Summarize] ", err);
+              },
+            });
           });
         }
       },
@@ -748,6 +847,23 @@ export const useChatStore = createPersistStore(
   {
     name: StoreKey.Chat,
     version: 3.3,
+    merge(persistedState, currentState) {
+      if (!persistedState) {
+        if (isGuestWorkspace()) {
+          return {
+            ...currentState,
+            sessions: [createGuestExampleSession()],
+            currentSessionIndex: 0,
+            lastInput: "",
+          };
+        }
+        return { ...currentState };
+      }
+      return {
+        ...currentState,
+        ...(persistedState as Partial<typeof currentState>),
+      };
+    },
     migrate(persistedState, version) {
       const state = persistedState as any;
       const newState = JSON.parse(
@@ -813,6 +929,16 @@ export const useChatStore = createPersistStore(
       }
 
       return newState as any;
+    },
+  },
+  {
+    createResetState: () => ({
+      sessions: [createEmptySession()],
+      currentSessionIndex: 0,
+      lastInput: "",
+    }),
+    onReset: () => {
+      ChatControllerPool.stopAll();
     },
   },
 );

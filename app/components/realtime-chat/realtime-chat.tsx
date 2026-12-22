@@ -1,7 +1,7 @@
 import { VoicePrint } from "../voice-print";
 import { useEffect, useRef, useState } from "react";
 import { createBrowserAgentRealtimeHostMediaPort } from "@nimiplatform/kit/features/agent-realtime";
-import { activeScope } from "../../nimi/session";
+import { requireSlotRuntime } from "../../nimi/session";
 import { NEXTCHAT_SLOT_IDS } from "../../nimi/slots";
 import { useChatStore, createMessage, type ChatMessage } from "../../store";
 import { blobDataUrl } from "../../utils/chat";
@@ -9,6 +9,14 @@ import { IconButton } from "../button";
 import VoiceIcon from "../../icons/voice.svg";
 import PowerIcon from "../../icons/power.svg";
 import styles from "./realtime-chat.module.scss";
+
+function throwIfAborted(signal: AbortSignal) {
+  if (!signal.aborted) return;
+  if (typeof signal.throwIfAborted === "function") {
+    signal.throwIfAborted();
+  }
+  throw signal.reason ?? new Error("Aborted");
+}
 
 function wav(frames: Uint8Array[], rate: number, channels: number) {
   const size = frames.reduce((n, f) => n + f.byteLength, 0);
@@ -32,6 +40,7 @@ function wav(frames: Uint8Array[], rate: number, channels: number) {
     type: "audio/wav",
   });
 }
+
 export function RealtimeChat({
   onClose,
   onStartVoice,
@@ -52,27 +61,102 @@ export function RealtimeChat({
     end: () => Promise<void>;
   } | null>(null);
   const life = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
   const stop = () => life.current?.abort();
-  useEffect(() => stop, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      stop();
+    };
+  }, []);
+
   async function start() {
+    if (life.current) return;
     setBusy(true);
     setStatus("");
+    const access = await requireSlotRuntime({
+      feature: "Realtime voice",
+      slotId: NEXTCHAT_SLOT_IDS.realtime,
+    });
+    if (!access.ok) {
+      if (mounted.current) {
+        if (!access.prompted) {
+          setStatus("NextChat needs a connection to Nimi.");
+        }
+        setBusy(false);
+      }
+      return;
+    }
     const local = new AbortController();
     life.current = local;
-    let cleanup: (() => Promise<void>) | undefined;
+    const scope = access.scope;
+    const combined =
+      typeof AbortSignal.any === "function"
+        ? { signal: AbortSignal.any([scope.signal, local.signal]), dispose: () => {} }
+        : (() => {
+            const bridge = new AbortController();
+            const forward = () => bridge.abort();
+            if (scope.signal.aborted || local.signal.aborted) {
+              bridge.abort();
+              return { signal: bridge.signal, dispose: () => {} };
+            }
+            scope.signal.addEventListener("abort", forward, { once: true });
+            local.signal.addEventListener("abort", forward, { once: true });
+            return {
+              signal: bridge.signal,
+              dispose: () => {
+                scope.signal.removeEventListener("abort", forward);
+                local.signal.removeEventListener("abort", forward);
+              },
+            };
+          })();
+    const signal = combined.signal;
+    const media = createBrowserAgentRealtimeHostMediaPort();
+    const micFrames: Uint8Array[] = [];
+    const replies = new Map<
+      string,
+      {
+        message: ChatMessage;
+        frames: Uint8Array[];
+        rate: number;
+        channels: number;
+      }
+    >();
+    let captureStop: (() => Promise<void>) | undefined;
+    let cancelEvents: (() => Promise<void>) | undefined;
+    let session: { realtimeSessionId: string; generation: string } | undefined;
+    let mediaReleased = false;
+
+    const stopActiveCapture = async () => {
+      const fn = captureStop;
+      captureStop = undefined;
+      if (fn) await fn();
+    };
+
+    const releaseMediaOnAbort = () => {
+      if (mediaReleased) return;
+      mediaReleased = true;
+      void Promise.allSettled([
+        stopActiveCapture(),
+        cancelEvents?.(),
+        media.playback.close(),
+      ]);
+    };
+
+    signal.addEventListener("abort", releaseMediaOnAbort, { once: true });
+
     try {
-      const scope = activeScope(),
-        signal = AbortSignal.any([scope.signal, local.signal]);
+      throwIfAborted(signal);
       const ai = scope.client.ai.realtime;
       const store = useChatStore.getState(),
         conversation = store.currentSession();
       const append = (m: ChatMessage) => {
-        signal.throwIfAborted();
+        throwIfAborted(signal);
         store.updateTargetSession(conversation, (s) => {
           s.messages = s.messages.concat(m);
         });
       };
-      const media = createBrowserAgentRealtimeHostMediaPort();
       const inputAudio = {
         codec: "pcm-s16le" as const,
         sampleRateHz: 24000,
@@ -88,33 +172,27 @@ export function RealtimeChat({
         interactionMode: "owner-controlled",
         initialInstruction: "",
       });
-      const session = {
+      const activeSession = {
         realtimeSessionId: opened.realtimeSessionId,
         generation: opened.generation,
       };
-      let captureStop: (() => Promise<void>) | undefined;
-      let cancelEvents: (() => Promise<void>) | undefined;
-      cleanup = async () => {
-        await Promise.allSettled([
-          captureStop?.(),
-          cancelEvents?.(),
-          media.playback.close(),
-          ai.close(session),
-        ]);
-      };
-      signal.throwIfAborted();
-      const events = await ai.subscribe(session);
+      session = activeSession;
+      throwIfAborted(signal);
+      const events = await ai.subscribe(activeSession);
       cancelEvents = () => events.cancel();
-      const closeEvents = () => void events.cancel().catch(() => {});
-      signal.addEventListener("abort", closeEvents, { once: true });
-      const micFrames: Uint8Array[] = [];
+      if (signal.aborted) {
+        releaseMediaOnAbort();
+        throwIfAborted(signal);
+      }
       const begin = async () => {
+        throwIfAborted(signal);
+        await stopActiveCapture();
         let ids: { inputTrackId: string; utteranceId: string } | undefined;
         const capture = await media.microphone.beginCapture({
           format: opened.negotiatedInputAudio,
           onFrame: async (f) => {
-            signal.throwIfAborted();
-            if (!ids) return;
+            if (signal.aborted) return;
+            if (!ids || !session) return;
             const result = await ai.appendInput({
               ...session,
               input: {
@@ -124,9 +202,10 @@ export function RealtimeChat({
                 frame: f.frame,
               },
             });
+            if (signal.aborted) return;
             if (!result.ack.ok) throw new Error(result.ack.reasonCode);
             micFrames.push(f.frame);
-            if (Number(f.frameSequence) % 5 === 0) {
+            if (Number(f.frameSequence) % 5 === 0 && mounted.current) {
               const pcm = new DataView(
                 f.frame.buffer,
                 f.frame.byteOffset,
@@ -148,32 +227,38 @@ export function RealtimeChat({
             }
           },
           onCaptureEnded: async (reason) => {
-            setStatus(reason);
-            setRecording(false);
             captureStop = undefined;
+            if (mounted.current) {
+              setStatus(reason);
+              setRecording(false);
+              setLevels(undefined);
+            }
             onPausedVoice?.();
           },
         });
         if (capture.status !== "ready") throw new Error(capture.status);
+        if (signal.aborted) {
+          await capture.capture.stop();
+          throwIfAborted(signal);
+        }
         ids = {
           inputTrackId: capture.capture.inputTrackId,
           utteranceId: capture.capture.utteranceId,
         };
         captureStop = capture.capture.stop;
-        if (signal.aborted) {
-          await captureStop();
-          signal.throwIfAborted();
+        if (mounted.current) {
+          setRecording(true);
         }
-        setRecording(true);
         onStartVoice?.();
       };
       const end = async () => {
-        await captureStop?.();
-        captureStop = undefined;
-        setRecording(false);
-        setLevels(undefined);
+        await stopActiveCapture();
+        if (mounted.current) {
+          setRecording(false);
+          setLevels(undefined);
+        }
         onPausedVoice?.();
-        if (!automatic && !signal.aborted) {
+        if (!automatic && !signal.aborted && session) {
           for (const control of ["commit-input", "start-response"] as const) {
             const result = await ai.submitOwnerControl({
               ...session,
@@ -185,18 +270,13 @@ export function RealtimeChat({
         }
       };
       captureActions.current = { begin, end };
-      setConnected(true);
+      if (mounted.current) {
+        setConnected(true);
+      }
       await begin();
-      setBusy(false);
-      const replies = new Map<
-        string,
-        {
-          message: ChatMessage;
-          frames: Uint8Array[];
-          rate: number;
-          channels: number;
-        }
-      >();
+      if (mounted.current) {
+        setBusy(false);
+      }
       const reply = (key: string) => {
         let r = replies.get(key);
         if (!r) {
@@ -211,79 +291,99 @@ export function RealtimeChat({
         }
         return r;
       };
-      try {
-        for await (const { event } of events) {
-          signal.throwIfAborted();
-          if (event.type === "transcript" && event.final) {
-            const frames = micFrames.splice(0);
-            append(
-              createMessage({
-                role: "user",
-                content: event.text,
-                audio_url: frames.length
-                  ? await blobDataUrl(
-                      wav(frames, opened.negotiatedInputAudio.sampleRateHz, 1),
-                    )
-                  : undefined,
-              }),
-            );
-          } else if (event.type === "text-output") {
-            const r = reply(event.requestId);
-            r.message.content = event.final
-              ? event.text
-              : String(r.message.content) + event.text;
+      for await (const { event } of events) {
+        throwIfAborted(signal);
+        if (event.type === "transcript" && event.final) {
+          const frames = micFrames.splice(0);
+          append(
+            createMessage({
+              role: "user",
+              content: event.text,
+              audio_url: frames.length
+                ? await blobDataUrl(
+                    wav(frames, opened.negotiatedInputAudio.sampleRateHz, 1),
+                  )
+                : undefined,
+            }),
+          );
+        } else if (event.type === "text-output") {
+          const r = reply(event.requestId);
+          r.message.content = event.final
+            ? event.text
+            : String(r.message.content) + event.text;
+          store.updateTargetSession(conversation, (s) => {
+            s.messages = s.messages.slice();
+          });
+        } else if (event.type === "audio-frame") {
+          const r = reply(event.requestId);
+          r.frames.push(event.frame);
+          r.rate = event.format.sampleRateHz;
+          r.channels = event.format.channelCount;
+          await media.playback.writeAudioFrame(event);
+        } else if (
+          event.type === "output-track" &&
+          event.lifecycle !== "active"
+        ) {
+          await media.playback.finishOutputTrack({
+            ...event,
+            lifecycle: event.lifecycle,
+          });
+        } else if (event.type === "request-terminal") {
+          const r = replies.get(event.requestId);
+          if (r?.frames.length) {
+            const url = await blobDataUrl(wav(r.frames, r.rate, r.channels));
+            throwIfAborted(signal);
+            r.message.audio_url = url;
             store.updateTargetSession(conversation, (s) => {
               s.messages = s.messages.slice();
             });
-          } else if (event.type === "audio-frame") {
-            const r = reply(event.requestId);
-            r.frames.push(event.frame);
-            r.rate = event.format.sampleRateHz;
-            r.channels = event.format.channelCount;
-            await media.playback.writeAudioFrame(event);
-          } else if (
-            event.type === "output-track" &&
-            event.lifecycle !== "active"
-          )
-            await media.playback.finishOutputTrack({
-              ...event,
-              lifecycle: event.lifecycle,
-            });
-          else if (event.type === "request-terminal") {
-            const r = replies.get(event.requestId);
-            if (r?.frames.length) {
-              const url = await blobDataUrl(wav(r.frames, r.rate, r.channels));
-              signal.throwIfAborted();
-              r.message.audio_url = url;
-              store.updateTargetSession(conversation, (s) => {
-                s.messages = s.messages.slice();
-              });
-            }
-            replies.delete(event.requestId);
-          } else if (
-            event.type === "failure" ||
-            event.type === "session-terminal"
-          ) {
-            setStatus(event.reasonCode);
-            break;
           }
+          replies.delete(event.requestId);
+        } else if (
+          event.type === "failure" ||
+          event.type === "session-terminal"
+        ) {
+          if (mounted.current) {
+            setStatus(event.reasonCode);
+          }
+          break;
         }
-      } finally {
-        signal.removeEventListener("abort", closeEvents);
       }
     } catch (e) {
-      if (!local.signal.aborted)
-        setStatus(e instanceof Error ? e.message : String(e));
+      if (!local.signal.aborted && mounted.current) {
+        setStatus(
+          scope.signal.aborted
+            ? "Disconnected from Nimi."
+            : e instanceof Error
+              ? e.message
+              : String(e),
+        );
+      }
     } finally {
+      signal.removeEventListener("abort", releaseMediaOnAbort);
+      combined.dispose();
       captureActions.current = null;
-      setConnected(false);
-      await cleanup?.();
-      life.current = null;
-      setRecording(false);
-      setBusy(false);
+      micFrames.length = 0;
+      replies.clear();
+      await Promise.allSettled([
+        stopActiveCapture(),
+        cancelEvents?.(),
+        media.playback.close(),
+        session ? scope.client.ai.realtime.close(session) : Promise.resolve(),
+      ]);
+      if (life.current === local) {
+        life.current = null;
+      }
+      if (mounted.current) {
+        setConnected(false);
+        setRecording(false);
+        setLevels(undefined);
+        setBusy(false);
+      }
       onPausedVoice?.();
     }
   }
+
   async function toggleCapture() {
     if (!captureActions.current) {
       await start();
@@ -295,11 +395,16 @@ export function RealtimeChat({
         ? captureActions.current.end()
         : captureActions.current.begin());
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
+      if (mounted.current && !life.current?.signal.aborted) {
+        setStatus(e instanceof Error ? e.message : String(e));
+      }
     } finally {
-      setBusy(false);
+      if (mounted.current) {
+        setBusy(false);
+      }
     }
   }
+
   return (
     <div className={styles["realtime-chat"]}>
       <div className={styles["circle-mic"]}>

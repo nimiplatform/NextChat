@@ -337,17 +337,24 @@ export async function generateImage(
     bitmap.close();
   }
 }
-export async function synthesize(text: string, speed: number) {
-  const data = await generate({
-    type: "speech-synthesize",
-    text,
-    language: "",
-    audioFormat: "",
-    ...(speed === 1 ? {} : { speed }),
-    emotion: "",
-    voiceRef: null,
-    timingMode: "none",
-    voiceRenderHints: null,
-  });
+export async function synthesize(
+  text: string,
+  speed: number,
+  signal?: AbortSignal,
+) {
+  const data = await generate(
+    {
+      type: "speech-synthesize",
+      text,
+      language: "",
+      audioFormat: "",
+      ...(speed === 1 ? {} : { speed }),
+      emotion: "",
+      voiceRef: null,
+      timingMode: "none",
+      voiceRenderHints: null,
+    },
+    signal,
+  );
   return data.arrayBuffer();
 }

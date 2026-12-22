@@ -1,6 +1,8 @@
 import { activeScope, isDesktopSession } from "../nimi/session";
 import type { NimiAppScope } from "@nimiplatform/app-shell";
 import type { ServerConfig, McpRequestMessage } from "./types";
+
+declare const __NEXTCHAT_DESKTOP_HOST__: boolean | undefined;
 type Server = {
   id: string;
   command: string;
@@ -27,28 +29,14 @@ async function request<T>(
   abort?: AbortSignal,
   optional = false,
 ): Promise<T> {
-  if (isDesktopSession()) {
+  if (
+    (typeof __NEXTCHAT_DESKTOP_HOST__ === "undefined" ||
+      __NEXTCHAT_DESKTOP_HOST__) &&
+    isDesktopSession()
+  ) {
     const scope = activeScope();
-    const { invokeShell } =
-      await import("@nimiplatform/kit/shell/renderer/bridge");
-    const requestId = operation === "call" ? crypto.randomUUID() : undefined;
-    const cancel = () => {
-      if (requestId)
-        void invokeShell("nextchat.mcp.cancel", { requestId }).catch(() => {});
-    };
-    abort?.throwIfAborted();
-    abort?.addEventListener("abort", cancel, { once: true });
-    try {
-      const result = await invokeShell<T>(
-        "nextchat.mcp." + operation,
-        requestId ? { ...input, requestId } : input,
-      );
-      scope.signal.throwIfAborted();
-      abort?.throwIfAborted();
-      return result;
-    } finally {
-      abort?.removeEventListener("abort", cancel);
-    }
+    const { invokeDesktopMcpCommand } = await import("./desktop-bridge");
+    return invokeDesktopMcpCommand<T>(operation, input, scope.signal, abort);
   }
   const { scope, provider } = await target();
   if (

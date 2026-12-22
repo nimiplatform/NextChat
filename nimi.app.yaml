@@ -14,7 +14,7 @@ locales:
     display_name: NextChat
     summary: 在同一处保存对话、角色面具和绘画记录。让助手朗读回答，进行实时语音对话，或导出聊天记录，稍后继续。
 surface_tone: auto
-access_mode: auth-required
+access_mode: guest-preview
 app_access:
   - runtime.consume
   - integration.provide
