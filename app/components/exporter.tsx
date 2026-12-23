@@ -21,13 +21,14 @@ import {
 
 import CopyIcon from "../icons/copy.svg";
 import LoadingIcon from "../icons/three-dots.svg";
-import NextChatIcon from "../icons/nextchat-bot.png";
+import NextChatIcon from "../icons/nextchat-bot.png?inline";
 import ShareIcon from "../icons/share.svg";
 
 import DownloadIcon from "../icons/download.svg";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MessageSelector, useMessageSelector } from "./message-selector";
 import { Avatar } from "./emoji";
+import { EmojiStyle } from "emoji-picker-react";
 import dynamic from "next/dynamic";
 
 import { toBlob, toPng } from "html-to-image";
@@ -405,6 +406,11 @@ export function PreviewActions(props: {
   );
 }
 
+function imageOptions(preview: HTMLElement) {
+  // Ordinary chat uses local fonts. Math needs the bundled KaTeX fonts.
+  return { skipFonts: !preview.querySelector(".katex") };
+}
+
 export function ImagePreviewer(props: {
   messages: ChatMessage[];
   topic: string;
@@ -416,28 +422,21 @@ export function ImagePreviewer(props: {
 
   const previewRef = useRef<HTMLDivElement>(null);
 
-  const copy = () => {
+  const copy = async () => {
     showToast(Locale.Export.Image.Toast);
     const dom = previewRef.current;
     if (!dom) return;
-    toBlob(dom).then((blob) => {
-      if (!blob) return;
-      try {
-        navigator.clipboard
-          .write([
-            new ClipboardItem({
-              "image/png": blob,
-            }),
-          ])
-          .then(() => {
-            showToast(Locale.Copy.Success);
-            refreshPreview();
-          });
-      } catch (e) {
-        console.error("[Copy Image] ", e);
-        showToast(Locale.Copy.Failed);
-      }
-    });
+    try {
+      const blob = await toBlob(dom, imageOptions(dom));
+      if (!blob) throw new Error("Could not encode the chat image");
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": blob }),
+      ]);
+      showToast(Locale.Copy.Success);
+      refreshPreview();
+    } catch {
+      showToast(Locale.Copy.Failed);
+    }
   };
 
   const isMobile = useMobileScreen();
@@ -450,8 +449,10 @@ export function ImagePreviewer(props: {
     const isApp = getClientConfig()?.isApp;
 
     try {
-      const blob = await toPng(dom);
-      if (!blob) return;
+      const png = await toPng(dom, imageOptions(dom));
+      if (png === "data:,") {
+        throw new Error("Could not encode the chat image");
+      }
 
       if (isMobile || (isApp && window.__TAURI__)) {
         if (isApp && window.__TAURI__) {
@@ -470,7 +471,7 @@ export function ImagePreviewer(props: {
           });
 
           if (result !== null) {
-            const response = await fetch(blob);
+            const response = await fetch(png);
             const buffer = await response.arrayBuffer();
             const uint8Array = new Uint8Array(buffer);
             await window.__TAURI__.fs.writeBinaryFile(result, uint8Array);
@@ -479,12 +480,12 @@ export function ImagePreviewer(props: {
             showToast(Locale.Download.Failed);
           }
         } else {
-          showImageModal(blob);
+          showImageModal(png);
         }
       } else {
         const link = document.createElement("a");
         link.download = `${props.topic}.png`;
-        link.href = blob;
+        link.href = png;
         link.click();
         refreshPreview();
       }
@@ -513,20 +514,23 @@ export function ImagePreviewer(props: {
         ref={previewRef}
       >
         <div className={styles["chat-info"]}>
-          <div className={clsx(styles["logo"], "no-dark")}>
-            <img src={NextChatIcon.src} alt="logo" width={50} height={50} />
-          </div>
-
           <div>
-            <div className={styles["main-title"]}>NextChat</div>
+            <div className={styles["main-title"]}>
+              <img src={NextChatIcon} alt="logo" width={28} height={28} />
+              NextChat
+            </div>
             <div className={styles["sub-title"]}>
               github.com/ChatGPTNextWeb/NextChat
             </div>
             <div className={styles["icons"]}>
-              <MaskAvatar avatar={config.avatar} />
+              <MaskAvatar
+                avatar={config.avatar}
+                emojiStyle={EmojiStyle.NATIVE}
+              />
               <span className={styles["icon-space"]}>&</span>
               <MaskAvatar
                 avatar={mask.avatar}
+                emojiStyle={EmojiStyle.NATIVE}
                 model={session.mask.modelConfig.model}
               />
             </div>
@@ -557,10 +561,14 @@ export function ImagePreviewer(props: {
             >
               <div className={styles["avatar"]}>
                 {m.role === "user" ? (
-                  <Avatar avatar={config.avatar}></Avatar>
+                  <Avatar
+                    avatar={config.avatar}
+                    emojiStyle={EmojiStyle.NATIVE}
+                  />
                 ) : (
                   <MaskAvatar
                     avatar={session.mask.avatar}
+                    emojiStyle={EmojiStyle.NATIVE}
                     model={m.model || session.mask.modelConfig.model}
                   />
                 )}

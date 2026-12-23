@@ -1,4 +1,5 @@
 import type { JSX } from "react";
+import type { EmojiStyle } from "emoji-picker-react";
 import { IconButton } from "./button";
 import { ErrorBoundary } from "./error";
 
@@ -66,9 +67,13 @@ function reorder<T>(list: T[], startIndex: number, endIndex: number): T[] {
   return result;
 }
 
-export function MaskAvatar(props: { avatar: string; model?: ModelType }) {
+export function MaskAvatar(props: {
+  avatar: string;
+  model?: ModelType;
+  emojiStyle?: EmojiStyle;
+}) {
   return props.avatar !== DEFAULT_MASK_AVATAR ? (
-    <Avatar avatar={props.avatar} />
+    <Avatar avatar={props.avatar} emojiStyle={props.emojiStyle} />
   ) : (
     <Avatar model={props.model} />
   );

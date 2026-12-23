@@ -1,3 +1,7 @@
+# NextChat 2.16.5 for Nimi
+
+- Export a conversation as a PNG even when the emoji and font services are unavailable. Download the image on a wide screen or open it to save on a phone.
+
 # NextChat 2.16.4 for Nimi
 
 - Connect directly to WebDAV or Upstash, or enter a trusted NextChat proxy. If a previous configuration has an empty proxy address, enter the address or turn off the proxy before syncing.

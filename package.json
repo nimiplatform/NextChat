@@ -117,7 +117,7 @@
     "node": ">=24.24.0 <25.0.0"
   },
   "packageManager": "pnpm@10.34.9",
-  "version": "2.16.4",
+  "version": "2.16.5",
   "author": "Yidadaa and NextChat contributors",
   "main": "dist-electron/main.js",
   "type": "module"

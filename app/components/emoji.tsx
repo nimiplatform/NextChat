@@ -44,7 +44,11 @@ export function AvatarPicker(props: {
   );
 }
 
-export function Avatar(props: { model?: ModelType; avatar?: string }) {
+export function Avatar(props: {
+  model?: ModelType;
+  avatar?: string;
+  emojiStyle?: EmojiStyle;
+}) {
   let LlmIcon = BotIconDefault;
 
   if (props.model) {
@@ -94,15 +98,22 @@ export function Avatar(props: { model?: ModelType; avatar?: string }) {
 
   return (
     <div className="user-avatar">
-      {props.avatar && <EmojiAvatar avatar={props.avatar} />}
+      {props.avatar && (
+        <EmojiAvatar avatar={props.avatar} emojiStyle={props.emojiStyle} />
+      )}
     </div>
   );
 }
 
-export function EmojiAvatar(props: { avatar: string; size?: number }) {
+export function EmojiAvatar(props: {
+  avatar: string;
+  size?: number;
+  emojiStyle?: EmojiStyle;
+}) {
   return (
     <Emoji
       unified={props.avatar}
+      emojiStyle={props.emojiStyle}
       size={props.size ?? 18}
       getEmojiUrl={getEmojiUrl}
     />
