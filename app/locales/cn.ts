@@ -231,24 +231,26 @@ const cn = {
       CloudState: "云端数据",
       NotSyncYet: "还没有进行过同步",
       Success: "同步成功",
-      Fail: "同步失败",
+      Fail: "同步失败，请检查服务地址和读写权限。",
 
       Config: {
         Modal: {
           Title: "配置云同步",
           Check: "检查可用性",
+          Checked: "连接成功",
+          CheckFailed: "连接失败",
         },
         SyncType: {
           Title: "同步类型",
-          SubTitle: "选择喜爱的同步服务器",
+          SubTitle: "同步会将对话、提示词、面具和设置与所选服务中的备份合并。",
         },
         Proxy: {
           Title: "启用代理",
-          SubTitle: "在浏览器中同步时，必须启用代理以避免跨域限制",
+          SubTitle: "直接同步需要服务端允许跨域请求。",
         },
         ProxyUrl: {
           Title: "代理地址",
-          SubTitle: "仅适用于本项目自带的跨域代理",
+          SubTitle: "请填写信任的 NextChat 代理地址，或关闭代理。代理会收到登录凭据和备份内容。",
         },
 
         WebDav: {

@@ -210,6 +210,8 @@ const pt: PartialLocaleType = {
         Modal: {
           Title: "Configurar Sincronização",
           Check: "Verificar Conexão",
+          Checked: "Conectado",
+          CheckFailed: "Falha na conexão",
         },
         SyncType: {
           Title: "Tipo de Sincronização",
@@ -217,11 +219,11 @@ const pt: PartialLocaleType = {
         },
         Proxy: {
           Title: "Habilitar Proxy CORS",
-          SubTitle: "Habilitar um proxy para evitar restrições de cross-origin",
+          SubTitle: "A sincronização direta requer que o serviço permita solicitações CORS.",
         },
         ProxyUrl: {
           Title: "Endpoint de Proxy",
-          SubTitle: "Apenas aplicável ao proxy CORS embutido para este projeto",
+          SubTitle: "Insira o URL de um proxy NextChat confiável ou desative o proxy. Ele receberá suas credenciais e seu backup.",
         },
 
         WebDav: {

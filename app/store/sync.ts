@@ -1,10 +1,11 @@
 import { getClientConfig } from "../config/client";
-import { ApiPath, STORAGE_KEY, StoreKey } from "../constant";
+import { STORAGE_KEY, StoreKey } from "../constant";
+import { activeWorkspace } from "../nimi/workspace";
+import { deepClone } from "../utils/clone";
 import { createPersistStore } from "../utils/store";
 import {
   AppState,
   getLocalAppState,
-  GetStoreState,
   mergeAppState,
   setLocalAppState,
 } from "../utils/sync";
@@ -13,19 +14,13 @@ import { showToast } from "../components/ui-lib";
 import Locale from "../locales";
 import { createSyncClient, ProviderType } from "../utils/cloud";
 
-export interface WebDavConfig {
-  server: string;
-  username: string;
-  password: string;
-}
-
 const isApp = !!getClientConfig()?.isApp;
-export type SyncStore = GetStoreState<typeof useSyncStore>;
+export type SyncStore = typeof DEFAULT_SYNC_STATE;
 
 const DEFAULT_SYNC_STATE = {
   provider: ProviderType.WebDAV,
-  useProxy: true,
-  proxyUrl: ApiPath.Cors as string,
+  useProxy: false,
+  proxyUrl: "",
 
   webdav: {
     endpoint: "",
@@ -47,12 +42,7 @@ export const useSyncStore = createPersistStore(
   DEFAULT_SYNC_STATE,
   (set, get) => ({
     cloudSync() {
-      const config = get()[get().provider];
-      return Object.values(config).every((c) => c.toString().length > 0);
-    },
-
-    markSyncTime() {
-      set({ lastSyncTime: Date.now(), lastProvider: get().provider });
+      return createSyncClient(get()) !== null;
     },
 
     export() {
@@ -76,52 +66,46 @@ export const useSyncStore = createPersistStore(
         mergeAppState(localState, remoteState);
         setLocalAppState(localState);
         location.reload();
-      } catch (e) {
-        console.error("[Import]", e);
+      } catch {
         showToast(Locale.Settings.Sync.ImportFailed);
       }
     },
 
-    getClient() {
-      const provider = get().provider;
-      const client = createSyncClient(provider, get());
-      return client;
-    },
-
     async sync() {
-      const localState = getLocalAppState();
-      const provider = get().provider;
-      const config = get()[provider];
-      const client = this.getClient();
-
-      try {
-        const remoteState = await client.get(config.username);
-        if (!remoteState || remoteState === "") {
-          await client.set(config.username, JSON.stringify(localState));
-          console.log(
-            "[Sync] Remote state is empty, using local state instead.",
-          );
-          return;
-        } else {
-          const parsedRemoteState = JSON.parse(
-            await client.get(config.username),
-          ) as AppState;
-          mergeAppState(localState, parsedRemoteState);
-          setLocalAppState(localState);
+      const workspace = activeWorkspace();
+      const config = get();
+      const client = createSyncClient(config);
+      if (!client) throw new Error("Incomplete sync configuration");
+      function ensureCurrent() {
+        if (activeWorkspace() !== workspace || get() !== config) {
+          throw new Error("Sync configuration or workspace changed");
         }
-      } catch (e) {
-        console.log("[Sync] failed to get remote state", e);
-        throw e;
       }
-
-      await client.set(config.username, JSON.stringify(localState));
-
-      this.markSyncTime();
+      const backup = await client.get();
+      ensureCurrent();
+      const local = getLocalAppState();
+      const remote: AppState | undefined =
+        backup === null ? undefined : JSON.parse(backup);
+      // Merge into a snapshot so a rejected upload leaves local chats intact.
+      const merged =
+        remote === undefined ? local : mergeAppState(deepClone(local), remote);
+      await client.set(JSON.stringify(merged));
+      ensureCurrent();
+      if (remote !== undefined) {
+        // Include any local edits made while the upload was pending.
+        setLocalAppState(mergeAppState(getLocalAppState(), remote));
+      }
+      set({ lastSyncTime: Date.now(), lastProvider: config.provider });
     },
 
     async check() {
-      const client = this.getClient();
-      return await client.check();
+      const client = createSyncClient(get());
+      if (!client) return false;
+      try {
+        return await client.check();
+      } catch {
+        return false;
+      }
     },
   }),
   {

@@ -210,6 +210,8 @@ const jp: PartialLocaleType = {
         Modal: {
           Title: "クラウド同期の設定",
           Check: "可用性を確認",
+          Checked: "接続しました",
+          CheckFailed: "接続に失敗しました",
         },
         SyncType: {
           Title: "同期タイプ",
@@ -217,12 +219,11 @@ const jp: PartialLocaleType = {
         },
         Proxy: {
           Title: "プロキシを有効化",
-          SubTitle:
-            "ブラウザで同期する場合、クロスオリジン制限を避けるためにプロキシを有効にする必要があります",
+          SubTitle: "直接同期するには、サービス側で CORS を許可する必要があります。",
         },
         ProxyUrl: {
           Title: "プロキシURL",
-          SubTitle: "このプロジェクトに組み込まれたクロスオリジンプロキシ専用",
+          SubTitle: "信頼できる NextChat プロキシの URL を入力するか、プロキシを無効にしてください。認証情報とバックアップがプロキシに送信されます。",
         },
 
         WebDav: {

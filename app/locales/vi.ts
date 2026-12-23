@@ -211,6 +211,8 @@ const vi: PartialLocaleType = {
         Modal: {
           Title: "Cấu hình đồng bộ đám mây",
           Check: "Kiểm tra khả dụng",
+          Checked: "Đã kết nối",
+          CheckFailed: "Kết nối thất bại",
         },
         SyncType: {
           Title: "Loại đồng bộ",
@@ -218,12 +220,11 @@ const vi: PartialLocaleType = {
         },
         Proxy: {
           Title: "Kích hoạt proxy",
-          SubTitle:
-            "Khi đồng bộ qua trình duyệt, cần kích hoạt proxy để tránh hạn chế ngang miền",
+          SubTitle: "Đồng bộ trực tiếp yêu cầu dịch vụ cho phép các yêu cầu CORS.",
         },
         ProxyUrl: {
           Title: "Địa chỉ proxy",
-          SubTitle: "Chỉ áp dụng cho proxy ngang miền của dự án này",
+          SubTitle: "Nhập URL proxy NextChat đáng tin cậy hoặc tắt proxy. Proxy sẽ nhận thông tin đăng nhập và bản sao lưu của bạn.",
         },
 
         WebDav: {

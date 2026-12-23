@@ -10,7 +10,9 @@ Sign in to Nimi and connect to your computer. Use the **Nimi** button at the edg
 
 NextChat keeps chat history, masks and settings in this browser or desktop profile. An unfinished message can also be saved in local storage. Development and installed desktop copies use separate profiles. Use Settings to export a backup before moving to another profile or clearing site data. A workspace backup includes conversations, prompts, masks and settings. Review its contents before sharing it.
 
-Sending a message sends its context and selected attachments to the model configured in Nimi. A cloud model receives the content it processes. Plugins send their arguments to the service you enable. Local MCP tools run on the computer hosting NextChat. Only enable commands and plugins you trust. Set up local servers on the desktop MCP page, then enable MCP in Settings to make the tools available in chat. WebDAV and Upstash backups, and sharing conversations with ShareGPT, transfer the selected content to those services.
+Sending a message sends its context and selected attachments to the model configured in Nimi. A cloud model receives the content it processes. Plugins send their arguments to the service you enable. Local MCP tools run on the computer hosting NextChat. Only enable commands and plugins you trust. Set up local servers on the desktop MCP page, then enable MCP in Settings to make the tools available in chat. Sharing a conversation sends the selected messages to ShareGPT.
+
+To sync, enter your WebDAV or Upstash address and credentials in Settings. Sync merges chats, prompts, masks and settings with the backup on that service. Direct connections require cross-origin access. If you enable a NextChat proxy, enter a trusted proxy URL. It receives your credentials and backup.
 
 ## Help and license
 

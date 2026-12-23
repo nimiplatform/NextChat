@@ -229,6 +229,8 @@ const da: PartialLocaleType = {
         Modal: {
           Title: "Indstil synk",
           Check: "Tjek forbindelse",
+          Checked: "Forbundet",
+          CheckFailed: "Forbindelsen mislykkedes",
         },
         SyncType: {
           Title: "Synk-type",
@@ -236,11 +238,11 @@ const da: PartialLocaleType = {
         },
         Proxy: {
           Title: "Aktivér proxy",
-          SubTitle: "Brug proxy for at undgå netværksproblemer",
+          SubTitle: "Direkte synkronisering kræver, at tjenesten tillader CORS.",
         },
         ProxyUrl: {
           Title: "Proxy-adresse",
-          SubTitle: "Bruges kun til projektets egen proxy",
+          SubTitle: "Angiv URL’en til en NextChat-proxy, du stoler på, eller slå proxyen fra. Proxyen modtager dine loginoplysninger og din sikkerhedskopi.",
         },
         WebDav: {
           Endpoint: "WebDAV-adresse",

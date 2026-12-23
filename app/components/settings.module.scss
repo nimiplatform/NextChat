@@ -3,6 +3,18 @@
   overflow: auto;
 }
 
+input.sync-url[type="text"] {
+  width: 100%;
+  max-width: 100%;
+  text-align: left;
+}
+
+@media screen and (max-width: 600px) {
+  div.sync-proxy {
+    padding-right: 48px;
+  }
+}
+
 .avatar {
   cursor: pointer;
   position: relative;

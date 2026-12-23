@@ -277,7 +277,14 @@ function CheckButton() {
 
   return (
     <IconButton
-      text={Locale.Settings.Sync.Config.Modal.Check}
+      disabled={checkState === "checking"}
+      text={
+        checkState === "failed"
+          ? Locale.Settings.Sync.Config.Modal.CheckFailed
+          : checkState === "success"
+          ? Locale.Settings.Sync.Config.Modal.Checked
+          : Locale.Settings.Sync.Config.Modal.Check
+      }
       bordered
       onClick={check}
       icon={
@@ -306,7 +313,7 @@ function SyncConfigModal(props: { onClose?: () => void }) {
         title={Locale.Settings.Sync.Config.Modal.Title}
         onClose={() => props.onClose?.()}
         actions={[
-          <CheckButton key="check" />,
+          <CheckButton key={syncStore.lastUpdateTime} />,
           <IconButton
             key="confirm"
             onClick={props.onClose}
@@ -322,6 +329,7 @@ function SyncConfigModal(props: { onClose?: () => void }) {
             subTitle={Locale.Settings.Sync.Config.SyncType.SubTitle}
           >
             <select
+              aria-label={Locale.Settings.Sync.Config.SyncType.Title}
               value={syncStore.provider}
               onChange={(e) => {
                 syncStore.update(
@@ -344,6 +352,7 @@ function SyncConfigModal(props: { onClose?: () => void }) {
           >
             <input
               type="checkbox"
+              aria-label={Locale.Settings.Sync.Config.Proxy.Title}
               checked={syncStore.useProxy}
               onChange={(e) => {
                 syncStore.update(
@@ -354,11 +363,16 @@ function SyncConfigModal(props: { onClose?: () => void }) {
           </ListItem>
           {syncStore.useProxy ? (
             <ListItem
+              vertical
+              className={styles["sync-proxy"]}
               title={Locale.Settings.Sync.Config.ProxyUrl.Title}
               subTitle={Locale.Settings.Sync.Config.ProxyUrl.SubTitle}
             >
               <input
                 type="text"
+                inputMode="url"
+                className={styles["sync-url"]}
+                aria-label={Locale.Settings.Sync.Config.ProxyUrl.Title}
                 value={syncStore.proxyUrl}
                 onChange={(e) => {
                   syncStore.update(
@@ -373,9 +387,12 @@ function SyncConfigModal(props: { onClose?: () => void }) {
         {syncStore.provider === ProviderType.WebDAV && (
           <>
             <List>
-              <ListItem title={Locale.Settings.Sync.Config.WebDav.Endpoint}>
+              <ListItem vertical title={Locale.Settings.Sync.Config.WebDav.Endpoint}>
                 <input
                   type="text"
+                  inputMode="url"
+                  className={styles["sync-url"]}
+                  aria-label={Locale.Settings.Sync.Config.WebDav.Endpoint}
                   value={syncStore.webdav.endpoint}
                   onChange={(e) => {
                     syncStore.update(
@@ -389,6 +406,7 @@ function SyncConfigModal(props: { onClose?: () => void }) {
               <ListItem title={Locale.Settings.Sync.Config.WebDav.UserName}>
                 <input
                   type="text"
+                  aria-label={Locale.Settings.Sync.Config.WebDav.UserName}
                   value={syncStore.webdav.username}
                   onChange={(e) => {
                     syncStore.update(
@@ -400,6 +418,7 @@ function SyncConfigModal(props: { onClose?: () => void }) {
               </ListItem>
               <ListItem title={Locale.Settings.Sync.Config.WebDav.Password}>
                 <PasswordInput
+                  aria-label={Locale.Settings.Sync.Config.WebDav.Password}
                   value={syncStore.webdav.password}
                   onChange={(e) => {
                     syncStore.update(
@@ -415,9 +434,12 @@ function SyncConfigModal(props: { onClose?: () => void }) {
 
         {syncStore.provider === ProviderType.UpStash && (
           <List>
-            <ListItem title={Locale.Settings.Sync.Config.UpStash.Endpoint}>
+            <ListItem vertical title={Locale.Settings.Sync.Config.UpStash.Endpoint}>
               <input
                 type="text"
+                inputMode="url"
+                className={styles["sync-url"]}
+                aria-label={Locale.Settings.Sync.Config.UpStash.Endpoint}
                 value={syncStore.upstash.endpoint}
                 onChange={(e) => {
                   syncStore.update(
@@ -431,6 +453,7 @@ function SyncConfigModal(props: { onClose?: () => void }) {
             <ListItem title={Locale.Settings.Sync.Config.UpStash.UserName}>
               <input
                 type="text"
+                aria-label={Locale.Settings.Sync.Config.UpStash.UserName}
                 value={syncStore.upstash.username}
                 placeholder={STORAGE_KEY}
                 onChange={(e) => {
@@ -443,6 +466,7 @@ function SyncConfigModal(props: { onClose?: () => void }) {
             </ListItem>
             <ListItem title={Locale.Settings.Sync.Config.UpStash.Password}>
               <PasswordInput
+                aria-label={Locale.Settings.Sync.Config.UpStash.Password}
                 value={syncStore.upstash.apiKey}
                 onChange={(e) => {
                   syncStore.update(
@@ -468,6 +492,7 @@ function SyncItems() {
   }, [syncStore]);
 
   const [showSyncConfigModal, setShowSyncConfigModal] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   const stateOverview = useMemo(() => {
     const sessions = chatStore.sessions;
@@ -497,6 +522,7 @@ function SyncItems() {
           <div style={{ display: "flex" }}>
             <IconButton
               aria={Locale.Settings.Sync.CloudState + Locale.UI.Config}
+              disabled={syncing}
               icon={<ConfigIcon />}
               text={Locale.UI.Config}
               onClick={() => {
@@ -507,13 +533,16 @@ function SyncItems() {
               <IconButton
                 icon={<ResetIcon />}
                 text={Locale.UI.Sync}
+                disabled={syncing}
                 onClick={async () => {
+                  setSyncing(true);
                   try {
                     await syncStore.sync();
                     showToast(Locale.Settings.Sync.Success);
-                  } catch (e) {
+                  } catch {
                     showToast(Locale.Settings.Sync.Fail);
-                    console.error("[Sync]", e);
+                  } finally {
+                    setSyncing(false);
                   }
                 }}
               />

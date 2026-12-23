@@ -211,6 +211,8 @@ const cs: PartialLocaleType = {
         Modal: {
           Title: "Nastavení cloudové synchronizace",
           Check: "Zkontrolovat dostupnost",
+          Checked: "Připojeno",
+          CheckFailed: "Připojení selhalo",
         },
         SyncType: {
           Title: "Typ synchronizace",
@@ -218,12 +220,11 @@ const cs: PartialLocaleType = {
         },
         Proxy: {
           Title: "Povolit proxy",
-          SubTitle:
-            "Při synchronizaci v prohlížeči musí být proxy povolena, aby se předešlo problémům s CORS",
+          SubTitle: "Přímá synchronizace vyžaduje, aby služba povolovala požadavky CORS.",
         },
         ProxyUrl: {
           Title: "Adresa proxy",
-          SubTitle: "Pouze pro interní proxy",
+          SubTitle: "Zadejte adresu důvěryhodné proxy NextChat nebo proxy vypněte. Proxy obdrží přihlašovací údaje a zálohu.",
         },
 
         WebDav: {

@@ -217,6 +217,8 @@ const no: PartialLocaleType = {
         Modal: {
           Title: "Konfigurer sky-synkronisering",
           Check: "Sjekk tilgjengelighet",
+          Checked: "Tilkoblet",
+          CheckFailed: "Tilkobling mislyktes",
         },
         SyncType: {
           Title: "Synkroniseringstype",
@@ -224,12 +226,11 @@ const no: PartialLocaleType = {
         },
         Proxy: {
           Title: "Aktiver proxy",
-          SubTitle:
-            "Når du synkroniserer i nettleseren, må proxy være aktivert for å unngå CORS-restriksjoner",
+          SubTitle: "Direkte synkronisering krever at tjenesten tillater CORS-forespørsler.",
         },
         ProxyUrl: {
           Title: "Proxy-URL",
-          SubTitle: "Kun for prosjektets innebygde CORS-proxy",
+          SubTitle: "Angi nettadressen til en NextChat-proxy du stoler på, eller slå av proxyen. Proxyen mottar påloggingsinformasjonen og sikkerhetskopien din.",
         },
 
         WebDav: {

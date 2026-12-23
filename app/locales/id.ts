@@ -212,6 +212,8 @@ const id: PartialLocaleType = {
         Modal: {
           Title: "Konfigurasi Sinkronisasi Cloud",
           Check: "Periksa Ketersediaan",
+          Checked: "Terhubung",
+          CheckFailed: "Koneksi gagal",
         },
         SyncType: {
           Title: "Jenis Sinkronisasi",
@@ -219,12 +221,11 @@ const id: PartialLocaleType = {
         },
         Proxy: {
           Title: "Aktifkan Proxy",
-          SubTitle:
-            "Saat menyinkronkan di browser, proxy harus diaktifkan untuk menghindari pembatasan lintas domain",
+          SubTitle: "Sinkronisasi langsung memerlukan layanan yang mengizinkan permintaan CORS.",
         },
         ProxyUrl: {
           Title: "Alamat Proxy",
-          SubTitle: "Hanya berlaku untuk proxy lintas domain bawaan proyek ini",
+          SubTitle: "Masukkan URL proksi NextChat tepercaya atau nonaktifkan proksi. Proksi akan menerima kredensial dan cadangan Anda.",
         },
 
         WebDav: {

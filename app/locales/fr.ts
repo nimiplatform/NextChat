@@ -218,6 +218,8 @@ const fr: PartialLocaleType = {
         Modal: {
           Title: "Configurer la synchronisation cloud",
           Check: "Vérifier la disponibilité",
+          Checked: "Connecté",
+          CheckFailed: "Échec de la connexion",
         },
         SyncType: {
           Title: "Type de synchronisation",
@@ -225,13 +227,11 @@ const fr: PartialLocaleType = {
         },
         Proxy: {
           Title: "Activer le proxy",
-          SubTitle:
-            "Lors de la synchronisation dans le navigateur, le proxy doit être activé pour éviter les restrictions de domaine croisé",
+          SubTitle: "Le service doit autoriser les requêtes CORS pour la synchronisation directe.",
         },
         ProxyUrl: {
           Title: "Adresse du proxy",
-          SubTitle:
-            "Uniquement pour le proxy de domaine croisé fourni par le projet",
+          SubTitle: "Indiquez l’URL d’un proxy NextChat de confiance ou désactivez le proxy. Il recevra vos identifiants et votre sauvegarde.",
         },
 
         WebDav: {

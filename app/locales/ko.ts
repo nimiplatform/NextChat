@@ -231,6 +231,8 @@ const ko: PartialLocaleType = {
         Modal: {
           Title: "클라우드 동기화 구성",
           Check: "사용 가능성 확인",
+          Checked: "연결됨",
+          CheckFailed: "연결 실패",
         },
         SyncType: {
           Title: "동기화 유형",
@@ -238,12 +240,11 @@ const ko: PartialLocaleType = {
         },
         Proxy: {
           Title: "프록시 사용",
-          SubTitle:
-            "브라우저에서 동기화할 때 프록시를 활성화하여 교차 출처 제한을 피해야 함",
+          SubTitle: "직접 동기화하려면 서비스에서 CORS 요청을 허용해야 합니다.",
         },
         ProxyUrl: {
           Title: "프록시 주소",
-          SubTitle: "이 프로젝트에서 제공하는 CORS 프록시만 해당",
+          SubTitle: "신뢰할 수 있는 NextChat 프록시 URL을 입력하거나 프록시를 끄세요. 인증 정보와 백업이 프록시로 전송됩니다.",
         },
 
         WebDav: {

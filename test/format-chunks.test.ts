@@ -17,25 +17,26 @@ describe("chunks", () => {
     expect(result).toEqual(["helloworld"]);
   });
 
-  test("splits on spaces so no word is cut in half", () => {
-    // maxBytes small enough to force a split at the space boundary
+  test("keeps spaces at chunk boundaries", () => {
     const result = [...chunks("hello world", 5)];
-    expect(result).toEqual(["hello", "world"]);
+    expect(result).toEqual(["hello", " worl", "d"]);
   });
 
   test("concatenating the pieces reproduces the original words", () => {
-    const input = "the quick brown fox jumps over the lazy dog";
+    const input = " the quick  brown fox jumps over the lazy dog ";
     const result = [...chunks(input, 8)];
     // every produced chunk is non-empty
     expect(result.every((c) => c.length > 0)).toBe(true);
-    // spaces were the only thing dropped between chunks
-    expect(result.join(" ")).toBe(input);
+    expect(result.join("")).toBe(input);
   });
 
   test("never splits in the middle of a multi-byte character", () => {
     // each emoji is 4 UTF-8 bytes; a naive byte cut would corrupt them
-    const input = "😀😁😂🤣😃😄😅😆";
+    const input = "😀\uFEFF😁😂🤣😃😄😅😆";
     const result = [...chunks(input, 6)];
+    expect(result.every((c) => new TextEncoder().encode(c).length <= 6)).toBe(
+      true,
+    );
     // a corrupted cut would surface as the replacement character
     expect(result.join("")).not.toContain("�");
     expect(result.join("")).toBe(input);

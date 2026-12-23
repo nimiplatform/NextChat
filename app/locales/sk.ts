@@ -211,6 +211,8 @@ const sk: PartialLocaleType = {
         Modal: {
           Title: "Konfigurácia synchronizácie",
           Check: "Skontrolovať pripojenie",
+          Checked: "Pripojené",
+          CheckFailed: "Pripojenie zlyhalo",
         },
         SyncType: {
           Title: "Typ synchronizácie",
@@ -218,11 +220,11 @@ const sk: PartialLocaleType = {
         },
         Proxy: {
           Title: "Povoliť CORS Proxy",
-          SubTitle: "Povoliť proxy na obídenie obmedzení cross-origin",
+          SubTitle: "Priama synchronizácia vyžaduje, aby služba povoľovala požiadavky CORS.",
         },
         ProxyUrl: {
           Title: "Koncový bod Proxy",
-          SubTitle: "Platné len pre vstavaný CORS proxy tohto projektu",
+          SubTitle: "Zadajte adresu dôveryhodného proxy servera NextChat alebo proxy vypnite. Proxy server dostane vaše prihlasovacie údaje a zálohu.",
         },
 
         WebDav: {

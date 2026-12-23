@@ -221,6 +221,8 @@ const tw = {
         Modal: {
           Title: "設定雲端同步",
           Check: "檢查可用性",
+          Checked: "連線成功",
+          CheckFailed: "連線失敗",
         },
         SyncType: {
           Title: "同步類型",
@@ -228,11 +230,11 @@ const tw = {
         },
         Proxy: {
           Title: "啟用代理伺服器",
-          SubTitle: "在瀏覽器中同步時，啟用代理伺服器以避免跨域限制",
+          SubTitle: "直接同步需要伺服器允許跨來源請求。",
         },
         ProxyUrl: {
           Title: "代理伺服器位置",
-          SubTitle: "僅適用於本專案內建的跨域代理",
+          SubTitle: "請輸入可信任的 NextChat 代理伺服器網址，或關閉代理。代理伺服器會收到登入憑證和備份內容。",
         },
 
         WebDav: {

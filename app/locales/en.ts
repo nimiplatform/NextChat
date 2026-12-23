@@ -232,27 +232,28 @@ const en: LocaleType = {
     },
     Sync: {
       CloudState: "Last Update",
-      NotSyncYet: "Not sync yet",
-      Success: "Sync Success",
-      Fail: "Sync Fail",
+      NotSyncYet: "Not synced yet",
+      Success: "Sync complete",
+      Fail: "Sync failed. Check the address and read/write permissions.",
 
       Config: {
         Modal: {
           Title: "Config Sync",
           Check: "Check Connection",
+          Checked: "Connected",
+          CheckFailed: "Connection failed",
         },
         SyncType: {
           Title: "Sync Type",
-          SubTitle: "Choose your favorite sync service",
+          SubTitle: "Sync merges chats, prompts, masks and settings with the selected service.",
         },
         Proxy: {
           Title: "Enable CORS Proxy",
-          SubTitle: "Enable a proxy to avoid cross-origin restrictions",
+          SubTitle: "Direct sync needs a service that allows cross-origin requests.",
         },
         ProxyUrl: {
           Title: "Proxy Endpoint",
-          SubTitle:
-            "Only applicable to the built-in CORS proxy for this project",
+          SubTitle: "Enter a trusted NextChat proxy URL or turn off the proxy. The proxy receives your credentials and backup.",
         },
 
         WebDav: {

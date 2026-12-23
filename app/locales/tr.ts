@@ -212,6 +212,8 @@ const tr: PartialLocaleType = {
         Modal: {
           Title: "Bulut Senkronizasyonu Yapılandır",
           Check: "Kullanılabilirliği kontrol et",
+          Checked: "Bağlandı",
+          CheckFailed: "Bağlantı başarısız",
         },
         SyncType: {
           Title: "Senkronizasyon Türü",
@@ -219,12 +221,11 @@ const tr: PartialLocaleType = {
         },
         Proxy: {
           Title: "Proxy'yi Etkinleştir",
-          SubTitle:
-            "Tarayıcıda senkronize ederken proxy'yi etkinleştirin, aksi takdirde çapraz kaynak kısıtlamalarıyla karşılaşabilirsiniz",
+          SubTitle: "Doğrudan eşitleme için hizmetin CORS isteklerine izin vermesi gerekir.",
         },
         ProxyUrl: {
           Title: "Proxy Adresi",
-          SubTitle: "Sadece bu projeye ait çapraz kaynak proxy için",
+          SubTitle: "Güvendiğiniz bir NextChat proxy adresi girin veya proxy’yi kapatın. Kimlik bilgileriniz ve yedeğiniz proxy’ye gönderilir.",
         },
 
         WebDav: {
