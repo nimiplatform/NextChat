@@ -1,3 +1,9 @@
+> **Nimi 独立适配版** · 原项目 [ChatGPTNextWeb/NextChat](https://github.com/ChatGPTNextWeb/NextChat)
+>
+> 本分支由 Nimi 维护，并非原项目官方发行，也不代表原项目方背书。[向 Nimi 反馈本版问题](https://github.com/nimiplatform/nimi/issues)。
+>
+> 欢迎原项目方接续维护。即使许可允许继续使用，我们也会按原项目方的意愿撤下适配版。[开源适配原则](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.zh-CN.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 <div align="center">
 
 <a href='#企业版'>
@@ -8,7 +14,7 @@
 
 一键免费部署你的私人 AI 助手网页应用，支持 Claude, GPT4 & Gemini Pro 模型。
 
-[NextChatAI](https://nextchat.club?utm_source=readme) / [企业版](#%E4%BC%81%E4%B8%9A%E7%89%88) / [演示 Demo](https://chat-gpt-next-web.vercel.app/) / [反馈 Issues](https://github.com/Yidadaa/ChatGPT-Next-Web/issues) / [加入 Discord](https://discord.gg/zrhvHCr79N)
+[NextChatAI](https://nextchat.club?utm_source=readme) / [企业版](#%E4%BC%81%E4%B8%9A%E7%89%88) / [演示 Demo](https://chat-gpt-next-web.vercel.app/) / [适配版反馈](https://github.com/nimiplatform/nimi/issues) / [原版反馈](https://github.com/Yidadaa/ChatGPT-Next-Web/issues) / [加入 Discord](https://discord.gg/zrhvHCr79N)
 
 [<img src="https://vercel.com/button" alt="Deploy on Zeabur" height="30">](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FChatGPTNextWeb%2FChatGPT-Next-Web&env=OPENAI_API_KEY&env=CODE&project-name=nextchat&repository-name=NextChat) [<img src="https://zeabur.com/button.svg" alt="Deploy on Zeabur" height="30">](https://zeabur.com/templates/ZBUEFA) [<img src="https://gitpod.io/button/open-in-gitpod.svg" alt="Open in Gitpod" height="30">](https://gitpod.io/#https://github.com/Yidadaa/ChatGPT-Next-Web)
 

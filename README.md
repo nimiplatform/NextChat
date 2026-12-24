@@ -1,3 +1,9 @@
+> **Independent Nimi adaptation** of [ChatGPTNextWeb/NextChat](https://github.com/ChatGPTNextWeb/NextChat)
+>
+> Nimi maintains this unofficial fork. No upstream endorsement is implied. [Report issues with this version to Nimi](https://github.com/nimiplatform/nimi/issues).
+>
+> Upstream maintainers are welcome to take over the integration. We honor requests to remove it even when the license allows continued use. [Adaptation policy](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 # NextChat for Nimi
 
 This fork keeps the NextChat conversation workspace, prompt masks, chat search, Markdown rendering, drawing history and exports. Text, image generation, read-aloud and live voice use the models selected in Nimi. See [the user guide](NIMI_APP.md) or [中文介绍](NIMI_APP.zh-CN.md).

@@ -16,4 +16,4 @@ To sync, enter your WebDAV or Upstash address and credentials in Settings. Sync 
 
 ## Help and license
 
-For connection or model setup, open Nimi Home. Report NextChat issues at [the project repository](https://github.com/nimiplatform/NextChat/issues). NextChat is distributed under the MIT license, copyright NextChat, with contributions from Yidadaa and the upstream community.
+For connection or model setup, open Nimi Home. Report NextChat issues on the [Nimi issue tracker](https://github.com/nimiplatform/nimi/issues). NextChat is distributed under the MIT license, copyright NextChat, with contributions from Yidadaa and the upstream community.

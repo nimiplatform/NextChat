@@ -77,7 +77,7 @@ metadata:
   icon: public/android-chrome-512x512.png
   release_notes: RELEASE_NOTES.md
   homepage_url: https://github.com/nimiplatform/NextChat
-  support_url: https://github.com/nimiplatform/NextChat/issues
+  support_url: https://github.com/nimiplatform/nimi/issues
   storefront:
     schema_version: 2
     default_locale: en

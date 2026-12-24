@@ -16,4 +16,4 @@
 
 ## 帮助与许可
 
-连接和模型问题可在 Nimi Home 中查看。应用问题可提交到 [NextChat 项目](https://github.com/nimiplatform/NextChat/issues)。本应用沿用 NextChat 的 MIT 许可证及原作者署名，由 Yidadaa 和上游社区共同开发。
+连接和模型问题可在 Nimi Home 中查看。应用问题可提交到 [Nimi 问题反馈](https://github.com/nimiplatform/nimi/issues)。本应用沿用 NextChat 的 MIT 许可证及原作者署名，由 Yidadaa 和上游社区共同开发。
