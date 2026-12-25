@@ -1,3 +1,7 @@
+# NextChat 2.16.6 for Nimi
+
+- Publish dual-platform macOS and Windows desktop release.
+
 # NextChat 2.16.5 for Nimi
 
 - Export a conversation as a PNG even when the emoji and font services are unavailable. Download the image on a wide screen or open it to save on a phone.
