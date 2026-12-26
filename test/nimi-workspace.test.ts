@@ -266,14 +266,17 @@ it("keeps Desktop webView === null viewKey consistent across nimi:scope-change a
   // Same-tick nimi:state-change must NOT overwrite "connection-1" with identity.viewKey ("identity-1").
   const afterStateChange = applySnapshotLifecycle(afterScopeChange, desktopSnapshot);
   expect(afterStateChange.viewKey).toBe("connection-1");
-  expect(admittedWorkspace("desktop", desktopSnapshot, afterStateChange)).toEqual({
+  expect(admittedWorkspace("desktop", desktopSnapshot, afterStateChange)).toBeNull();
+  expect(resolveWorkspace("desktop", desktopSnapshot, afterStateChange)).toBeNull();
+  const prefix = "nextchat-desktop:example:";
+  expect(admittedWorkspace("desktop", desktopSnapshot, afterStateChange, prefix)).toEqual({
     key: "connection-1",
-    prefix: "",
+    prefix,
   });
-  expect(resolveWorkspace("desktop", desktopSnapshot, afterStateChange)).toEqual({
+  expect(resolveWorkspace("desktop", desktopSnapshot, afterStateChange, prefix)).toEqual({
     kind: "account",
     key: "connection-1",
-    prefix: "",
+    prefix,
   });
 });
 

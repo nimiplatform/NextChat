@@ -49,6 +49,7 @@ export function createPersistStore<T extends object, M>(
 ) {
   const initialStateSnapshot = deepClone(state) as T;
   persistOptions.storage = createJSONStorage(() => indexedDBStorage);
+  persistOptions.skipHydration = true;
   const initializeStore = persistOptions.onRehydrateStorage;
   persistOptions.onRehydrateStorage = () => (state, error) => {
     if (!state || error) return;
@@ -106,6 +107,10 @@ export function createPersistStore<T extends object, M>(
     },
     async rehydrate() {
       await store.persist.rehydrate();
+      // Zustand reports read errors through the callback and resolves rehydrate().
+      if (!store.persist.hasHydrated()) {
+        throw new Error(`Failed to load ${persistOptions.name}`);
+      }
     },
   });
 

@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 import type { EmojiStyle } from "emoji-picker-react";
 import { IconButton } from "./button";
+import { activeWorkspace } from "../nimi/workspace";
 import { ErrorBoundary } from "./error";
 
 import styles from "./mask.module.scss";
@@ -484,7 +485,9 @@ export function MaskPage() {
   };
 
   const importFromFile = () => {
+    const workspace = activeWorkspace();
     readFromFile().then((content) => {
+      if (activeWorkspace() !== workspace) return;
       try {
         const importMasks = JSON.parse(content);
         if (Array.isArray(importMasks)) {

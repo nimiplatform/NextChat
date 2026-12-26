@@ -12,6 +12,7 @@ import MaxIcon from "../icons/max.svg";
 import MinIcon from "../icons/min.svg";
 
 import Locale from "../locales";
+import { activeWorkspace } from "../nimi/workspace";
 
 import { createRoot } from "react-dom/client";
 import React, {
@@ -179,16 +180,37 @@ export function Modal(props: ModalProps) {
   );
 }
 
-export function showModal(props: ModalProps) {
+// Body-level roots live outside Home. Detach them before the next workspace
+// renders and settle any waiting question as cancelled, never as submitted.
+function createOverlay(className: string, cancel?: () => void) {
+  const owner = activeWorkspace();
   const div = document.createElement("div");
-  div.className = "modal-mask";
+  div.className = className;
   document.body.appendChild(div);
-
   const root = createRoot(div);
-  const closeModal = () => {
-    props.onClose?.();
-    root.unmount();
+  const current = () => div.isConnected && owner === activeWorkspace();
+  function close() {
+    if (!div.isConnected) return;
+    owner?.signal.removeEventListener("abort", dismiss);
+    div.onclick = null;
     div.remove();
+    // The workspace can change during another React root's commit.
+    queueMicrotask(() => root.unmount());
+  }
+  function dismiss() {
+    close();
+    cancel?.();
+  }
+  owner?.signal.addEventListener("abort", dismiss, { once: true });
+  return { div, root, current, close, dismiss };
+}
+
+export function showModal(props: ModalProps) {
+  const { div, root, current, close } = createOverlay("modal-mask");
+  const closeModal = () => {
+    if (!current()) return;
+    close();
+    props.onClose?.();
   };
 
   div.onclick = (e) => {
@@ -235,25 +257,23 @@ export function showToast(
   action?: ToastProps["action"],
   delay = 3000,
 ) {
-  const div = document.createElement("div");
-  div.className = styles.show;
-  document.body.appendChild(div);
-
-  const root = createRoot(div);
-  const close = () => {
+  const { div, root, current, close } = createOverlay(styles.show, () =>
+    clearTimeout(timer),
+  );
+  const hide = () => {
+    if (!current()) return;
+    clearTimeout(timer);
     div.classList.add(styles.hide);
-
-    setTimeout(() => {
-      root.unmount();
-      div.remove();
-    }, 300);
+    timer = setTimeout(close, 300);
   };
-
-  setTimeout(() => {
-    close();
-  }, delay);
-
-  root.render(<Toast content={content} action={action} onClose={close} />);
+  let timer = setTimeout(hide, delay);
+  const scopedAction = action && {
+    text: action.text,
+    onClick: () => {
+      if (current()) action.onClick();
+    },
+  };
+  root.render(<Toast content={content} action={scopedAction} onClose={hide} />);
 }
 
 export type InputProps = React.HTMLProps<HTMLTextAreaElement> & {
@@ -323,17 +343,10 @@ export function Select(
 }
 
 export function showConfirm(content: any) {
-  const div = document.createElement("div");
-  div.className = "modal-mask";
-  document.body.appendChild(div);
-
-  const root = createRoot(div);
-  const closeModal = () => {
-    root.unmount();
-    div.remove();
-  };
-
   return new Promise<boolean>((resolve) => {
+    const { root, close, dismiss } = createOverlay("modal-mask", () =>
+      resolve(false),
+    );
     root.render(
       <Modal
         title={Locale.UI.Confirm}
@@ -341,10 +354,7 @@ export function showConfirm(content: any) {
           <IconButton
             key="cancel"
             text={Locale.UI.Cancel}
-            onClick={() => {
-              resolve(false);
-              closeModal();
-            }}
+            onClick={dismiss}
             icon={<CancelIcon />}
             tabIndex={0}
             bordered
@@ -355,8 +365,8 @@ export function showConfirm(content: any) {
             text={Locale.UI.Confirm}
             type="primary"
             onClick={() => {
+              close();
               resolve(true);
-              closeModal();
             }}
             icon={<ConfirmIcon />}
             tabIndex={0}
@@ -365,7 +375,7 @@ export function showConfirm(content: any) {
             shadow
           ></IconButton>,
         ]}
-        onClose={closeModal}
+        onClose={dismiss}
       >
         {content}
       </Modal>,
@@ -396,17 +406,10 @@ function PromptInput(props: {
 }
 
 export function showPrompt(content: any, value = "", rows = 3) {
-  const div = document.createElement("div");
-  div.className = "modal-mask";
-  document.body.appendChild(div);
-
-  const root = createRoot(div);
-  const closeModal = () => {
-    root.unmount();
-    div.remove();
-  };
-
-  return new Promise<string>((resolve) => {
+  return new Promise<string | null>((resolve) => {
+    const { root, close, dismiss } = createOverlay("modal-mask", () =>
+      resolve(null),
+    );
     let userInput = value;
 
     root.render(
@@ -416,9 +419,7 @@ export function showPrompt(content: any, value = "", rows = 3) {
           <IconButton
             key="cancel"
             text={Locale.UI.Cancel}
-            onClick={() => {
-              closeModal();
-            }}
+            onClick={dismiss}
             icon={<CancelIcon />}
             bordered
             shadow
@@ -429,8 +430,8 @@ export function showPrompt(content: any, value = "", rows = 3) {
             text={Locale.UI.Confirm}
             type="primary"
             onClick={() => {
+              close();
               resolve(userInput);
-              closeModal();
             }}
             icon={<ConfirmIcon />}
             bordered
@@ -438,7 +439,7 @@ export function showPrompt(content: any, value = "", rows = 3) {
             tabIndex={0}
           ></IconButton>,
         ]}
-        onClose={closeModal}
+        onClose={dismiss}
       >
         <PromptInput
           onChange={(val) => (userInput = val)}

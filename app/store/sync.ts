@@ -58,7 +58,9 @@ export const useSyncStore = createPersistStore(
     },
 
     async import() {
+      const workspace = activeWorkspace();
       const rawContent = await readFromFile();
+      if (activeWorkspace() !== workspace) return;
 
       try {
         const remoteState = JSON.parse(rawContent) as AppState;

@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { ChatMessage, useAppConfig, useChatStore } from "../store";
+import { activeWorkspace } from "../nimi/workspace";
 import Locale from "../locales";
 import styles from "./exporter.module.scss";
 import {
@@ -313,12 +314,13 @@ export function PreviewActions(props: {
   const onRenderMsgs = (msgs: ChatMessage[]) => {
     setShouldExport(false);
 
+    const workspace = activeWorkspace();
     const api: ClientApi = getClientApi();
 
     api
       .share(msgs)
       .then((res) => {
-        if (!res) return;
+        if (!res || activeWorkspace() !== workspace) return;
         showModal({
           title: Locale.Export.Share,
           children: [
@@ -344,10 +346,11 @@ export function PreviewActions(props: {
           ],
         });
         setTimeout(() => {
-          window.open(res, "_blank");
+          if (activeWorkspace() === workspace) window.open(res, "_blank");
         }, 800);
       })
       .catch((e) => {
+        if (activeWorkspace() !== workspace) return;
         console.error("[Share]", e);
         showToast(prettyObject(e));
       })
@@ -449,7 +452,9 @@ export function ImagePreviewer(props: {
     const isApp = getClientConfig()?.isApp;
 
     try {
+      const workspace = activeWorkspace();
       const png = await toPng(dom, imageOptions(dom));
+      if (activeWorkspace() !== workspace) return;
       if (png === "data:,") {
         throw new Error("Could not encode the chat image");
       }

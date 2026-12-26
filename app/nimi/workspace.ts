@@ -156,6 +156,7 @@ export function admittedWorkspace(
   platform: "desktop" | "web",
   snapshot: NimiAppSessionSnapshot,
   lifecycle?: Pick<WorkspaceLifecycleState, "revoked" | "retained" | "reason">,
+  desktopPrefix?: string | null,
 ): { key: string; prefix: string } | null {
   const { identity, view, runtime } = snapshot;
   if (
@@ -185,8 +186,9 @@ export function admittedWorkspace(
     return null;
   }
   if (platform === "desktop") {
-    // Electron already has a separate, Home-managed storage profile.
-    return view.scope ? { key: view.viewKey, prefix: "" } : null;
+    return desktopPrefix && (view.scope || lifecycle?.retained)
+      ? { key: view.viewKey, prefix: desktopPrefix }
+      : null;
   }
 
   const id = identity.user?.accountId;
@@ -201,9 +203,10 @@ export function resolveWorkspace(
   platform: "desktop" | "web",
   snapshot: NimiAppSessionSnapshot,
   lifecycle?: Pick<WorkspaceLifecycleState, "revoked" | "retained" | "reason">,
+  desktopPrefix?: string | null,
 ): WorkspaceBinding | null {
   if (snapshot.revoked || lifecycle?.revoked) return null;
-  const admitted = admittedWorkspace(platform, snapshot, lifecycle);
+  const admitted = admittedWorkspace(platform, snapshot, lifecycle, desktopPrefix);
   if (admitted) {
     return {
       kind: "account",
@@ -211,7 +214,8 @@ export function resolveWorkspace(
       prefix: admitted.prefix,
     };
   }
-  if (snapshot.identity.status === "checking") {
+  if (snapshot.identity.status === "checking" ||
+      (platform === "desktop" && snapshot.identity.status === "signed-in" && snapshot.view)) {
     return null;
   }
   return GUEST_WORKSPACE;
@@ -221,31 +225,39 @@ export function resolveWorkspace(
 // account is admitted, switching to a different account or view binding forces
 // a document reload rather than retargeting live stores across accounts.
 let admittedOwner: { key: string; prefix: string } | null = null;
-let activeOwner: WorkspaceBinding | null = null;
+type ActiveWorkspace = WorkspaceBinding & { readonly signal: AbortSignal };
+let activeOwner: ActiveWorkspace | null = null;
+let lifetime: AbortController | null = null;
+
+function setActive(view: WorkspaceBinding | null) {
+  lifetime?.abort();
+  lifetime = view ? new AbortController() : null;
+  activeOwner = view && lifetime ? { ...view, signal: lifetime.signal } : null;
+}
 
 export function bindWorkspace(view: { key: string; prefix: string }) {
   admittedOwner ??= { key: view.key, prefix: view.prefix };
   const matches =
     admittedOwner.key === view.key && admittedOwner.prefix === view.prefix;
   if (matches) {
-    activeOwner = { kind: "account", key: view.key, prefix: view.prefix };
+    setActive({ kind: "account", key: view.key, prefix: view.prefix });
   }
   return matches;
 }
 
 export function activateWorkspace(view: WorkspaceBinding | null): boolean {
   if (!view) {
-    activeOwner = null;
+    setActive(null);
     return true;
   }
   if (view.kind === "account") {
     return bindWorkspace(view);
   }
-  activeOwner = view;
+  setActive(view);
   return true;
 }
 
-export function activeWorkspace(): WorkspaceBinding | null {
+export function activeWorkspace(): ActiveWorkspace | null {
   return activeOwner;
 }
 
@@ -254,5 +266,6 @@ export function isGuestWorkspace(): boolean {
 }
 
 export function storageKey(name: string) {
-  return (activeOwner?.prefix ?? "") + name;
+  if (!activeOwner) throw new Error("NextChat workspace is not active.");
+  return activeOwner.prefix + name;
 }

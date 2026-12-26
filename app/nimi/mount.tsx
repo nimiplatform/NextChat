@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   getNimiShell,
@@ -18,6 +18,7 @@ import {
 } from "../utils/store-registry";
 import {
   activateWorkspace,
+  activeWorkspace,
   applyRevoked,
   applyScopeChange,
   applySnapshotLifecycle,
@@ -26,6 +27,7 @@ import {
   type WorkspaceBinding,
   type WorkspaceLifecycleState,
 } from "./workspace";
+import { useDesktopWorkspace } from "./desktop-workspace";
 import "./kit.css";
 import "../styles/globals.scss";
 import "../styles/markdown.scss";
@@ -131,7 +133,9 @@ export function Workspace({
   const scope = isRevoked ? null : (snapshot.view?.scope ?? null);
   const mcpEnabled = useMcpAvailability(scope, lifecycle.clearPrivateEpoch);
 
-  const target = resolveWorkspace(platform, snapshot, lifecycle);
+  const desktop = useDesktopWorkspace(platform, snapshot, lifecycle);
+  const chinese = navigator.language.startsWith("zh");
+  const target = resolveWorkspace(platform, snapshot, lifecycle, desktop.prefix);
   const targetKind = target?.kind ?? null;
   const targetKey = target?.key ?? null;
   const targetPrefix = target?.prefix ?? null;
@@ -141,13 +145,20 @@ export function Workspace({
     workspace: WorkspaceBinding;
     epoch: number;
   } | null>(null);
-  const boundRef = useRef<{
-    workspace: WorkspaceBinding;
-    epoch: number;
-  } | null>(null);
   const transitionRef = useRef(0);
   const transitionQueueRef = useRef<Promise<void>>(Promise.resolve());
   const lastClearEpochRef = useRef(clearEpoch);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useLayoutEffect(() => {
+    return () => {
+      transitionRef.current++;
+      activateWorkspace(null);
+      ChatControllerPool.stopAll();
+      purgePersistedStores();
+    };
+  }, []);
 
   const matchesTarget =
     target !== null &&
@@ -157,26 +168,29 @@ export function Workspace({
     bound.workspace.prefix === target.prefix &&
     bound.epoch === clearEpoch;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const next: WorkspaceBinding | null =
       targetKind && targetKey !== null && targetPrefix !== null
         ? { kind: targetKind, key: targetKey, prefix: targetPrefix }
         : null;
-    const prevBound = boundRef.current;
-    const alreadyBound =
-      next !== null &&
-      prevBound !== null &&
-      prevBound.workspace.kind === next.kind &&
-      prevBound.workspace.key === next.key &&
-      prevBound.workspace.prefix === next.prefix &&
-      prevBound.epoch === clearEpoch;
-    if (alreadyBound) {
+    // Some stores may already hold private data before Home is ready.
+    const previous = activeWorkspace();
+    if (
+      next && previous &&
+      previous.kind === next.kind &&
+      previous.key === next.key &&
+      previous.prefix === next.prefix &&
+      lastClearEpochRef.current === clearEpoch
+    ) {
       return;
     }
 
     const transitionId = ++transitionRef.current;
+    setLoadFailed(false);
+    setBound(null);
+    activateWorkspace(null);
     const shouldPurge =
-      prevBound !== null ||
+      previous !== null ||
       clearEpoch > lastClearEpochRef.current ||
       next === null;
     lastClearEpochRef.current = clearEpoch;
@@ -187,9 +201,6 @@ export function Workspace({
     }
 
     if (!next) {
-      activateWorkspace(null);
-      boundRef.current = null;
-      setBound(null);
       const cleanup = transitionQueueRef.current.then(() => {
         if (transitionId !== transitionRef.current) return;
         ChatControllerPool.stopAll();
@@ -206,23 +217,34 @@ export function Workspace({
         ChatControllerPool.stopAll();
         purgePersistedStores();
       }
+      // Register the stores used by lazy pages before the first read, so a
+      // failed restore cannot leave a writable, empty Home behind.
+      await Promise.all([
+        import("../store/index"),
+        import("../store/mask"),
+        import("../store/prompt"),
+        import("../store/sd"),
+        import("../store/sync"),
+      ]);
+      if (transitionId !== transitionRef.current) return;
       if (!activateWorkspace(next)) {
         ChatControllerPool.stopAll();
         purgePersistedStores();
         activateWorkspace(null);
-        boundRef.current = null;
-        setBound(null);
         (onReload ?? (() => window.location.reload()))();
         return;
       }
       await rehydratePersistedStores();
       if (transitionId !== transitionRef.current) return;
-      const committed = { workspace: next, epoch: clearEpoch };
-      boundRef.current = committed;
-      setBound(committed);
+      setBound({ workspace: next, epoch: clearEpoch });
     });
-    transitionQueueRef.current = run.catch(() => {});
-  }, [targetKind, targetKey, targetPrefix, clearEpoch, onReload]);
+    transitionQueueRef.current = run.catch(() => {
+      if (transitionId !== transitionRef.current) return;
+      activateWorkspace(null);
+      purgePersistedStores();
+      setLoadFailed(true);
+    });
+  }, [targetKind, targetKey, targetPrefix, clearEpoch, onReload, retry]);
 
   return (
     <main className="nextchat-product">
@@ -237,7 +259,17 @@ export function Workspace({
             </McpAvailabilityContext.Provider>
           </Suspense>
         </div>
-      ) : !isRevoked && (snapshot.identity.status === "checking" || target !== null) ? (
+      ) : desktop.failed || (loadFailed && target) ? (
+        <div className="nextchat-loading" role="alert">
+          {chinese ? "无法打开聊天记录。" : "Couldn’t open your chats."}
+          <button
+            type="button"
+            onClick={desktop.failed ? desktop.retry : () => setRetry((n) => n + 1)}
+          >
+            {chinese ? "重试" : "Retry"}
+          </button>
+        </div>
+      ) : !isRevoked && (desktop.pending || snapshot.identity.status === "checking" || target !== null) ? (
         <div className="nextchat-loading">NextChat…</div>
       ) : null}
     </main>

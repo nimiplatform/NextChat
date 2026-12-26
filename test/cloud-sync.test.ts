@@ -5,7 +5,9 @@ import { activateWorkspace, GUEST_WORKSPACE } from "../app/nimi/workspace";
 import { ProviderType, createSyncClient } from "../app/utils/cloud";
 
 Object.defineProperty(globalThis, "location", {
-  value: new URL("https://nextchat.test/"),
+  value: Object.assign(new URL("https://nextchat.test/"), {
+    reload: jest.fn(),
+  }),
 });
 jest.unstable_mockModule("@/app/utils/indexedDB-storage", () => ({
   indexedDBStorage: { getItem: () => null, setItem: jest.fn() },
@@ -325,4 +327,46 @@ test("a confirmed merge preserves edits made while a WebDAV write is pending", a
     expect.arrayContaining([remote, edit]),
   );
   expect(chatSetter).toHaveBeenCalledTimes(1);
+});
+
+test("a workspace change discards a pending local settings import", async () => {
+  const { readFromFile } = await import("../app/utils");
+  const pending = Promise.withResolvers<string>();
+  jest.mocked(readFromFile).mockReturnValueOnce(pending.promise);
+  const task = get().import();
+  activateWorkspace({
+    kind: "account",
+    key: "account",
+    prefix: "test-account:",
+  });
+  pending.resolve(
+    JSON.stringify({
+      ...local,
+      [StoreKey.Chat]: {
+        sessions: [
+          { id: "other", messages: [{ id: "other", content: "private" }] },
+        ],
+      },
+    }),
+  );
+  await task;
+  expect(chatSetter).not.toHaveBeenCalled();
+  expect(chat.sessions).toEqual(initialSessions);
+});
+
+test("local settings import still merges data into the original workspace", async () => {
+  const { readFromFile } = await import("../app/utils");
+  jest.mocked(readFromFile).mockResolvedValueOnce(
+    JSON.stringify({
+      ...local,
+      [StoreKey.Chat]: {
+        sessions: [
+          { id: "import", messages: [{ id: "import", content: "imported" }] },
+        ],
+      },
+    }),
+  );
+  await get().import();
+  expect(chatSetter).toHaveBeenCalledTimes(1);
+  expect(chat.sessions.map((session) => session.id)).toContain("import");
 });

@@ -1,5 +1,5 @@
 import { StoreKey } from "../constant";
-import { storageKey } from "../nimi/workspace";
+import { activeWorkspace, storageKey } from "../nimi/workspace";
 import { StateStorage } from "zustand/middleware";
 import { get, set, del, delMany } from "idb-keyval";
 import { safeLocalStorage } from "@/app/utils";
@@ -8,16 +8,19 @@ const localStorage = safeLocalStorage();
 
 class IndexedDBStorage implements StateStorage {
   public async getItem(name: string): Promise<string | null> {
+    const owner = activeWorkspace();
     const key = storageKey(name);
-    try {
-      const value = (await get(key)) ?? localStorage.getItem(key);
-      return value;
-    } catch (error) {
-      return localStorage.getItem(key);
+    // A failed read cannot tell whether a localStorage copy is still current.
+    // Only consult it after IndexedDB confirms the key is absent.
+    const value = await get<string>(key);
+    if (owner !== activeWorkspace()) {
+      throw new Error("NextChat workspace changed.");
     }
+    return value ?? localStorage.getItem(key);
   }
 
   public async setItem(name: string, value: string): Promise<void> {
+    if (!activeWorkspace()) return;
     const key = storageKey(name);
     try {
       const _value = JSON.parse(value);

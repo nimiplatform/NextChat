@@ -1652,6 +1652,7 @@ function ChatSessionView() {
                                       getMessageTextContent(message),
                                       10,
                                     );
+                                    if (newMessage === null) return;
                                     let newContent:
                                       string | MultimodalContent[] = newMessage;
                                     const images = getMessageImages(message);

@@ -22,7 +22,7 @@ import {
 import Locale, { getLang } from "../locales";
 import { requireSlotRuntime } from "../nimi/session";
 import { NEXTCHAT_SLOT_IDS } from "../nimi/slots";
-import { isGuestWorkspace } from "../nimi/workspace";
+import { activeWorkspace, isGuestWorkspace } from "../nimi/workspace";
 import { prettyObject } from "../utils/format";
 import { createPersistStore } from "../utils/store";
 import { estimateTokenLength } from "../utils/token";
@@ -358,7 +358,7 @@ export const useChatStore = createPersistStore(
           sessions.push(createEmptySession());
         }
 
-        // for undo delete action
+        const owner = activeWorkspace();
         const restoreState = {
           currentSessionIndex: get().currentSessionIndex,
           sessions: get().sessions.slice(),
@@ -374,7 +374,7 @@ export const useChatStore = createPersistStore(
           {
             text: Locale.Home.Revert,
             onClick() {
-              set(() => restoreState);
+              if (owner === activeWorkspace()) set(() => restoreState);
             },
           },
           5000,
@@ -830,10 +830,11 @@ export const useChatStore = createPersistStore(
         set(() => ({ sessions }));
       },
       async clearAllData() {
+        const owner = activeWorkspace();
+        const drafts = get().sessions.map(session => UNFINISHED_INPUT(session.id));
         await indexedDBStorage.clear();
-        for (const session of get().sessions)
-          localStorage.removeItem(UNFINISHED_INPUT(session.id));
-        location.reload();
+        for (const key of drafts) localStorage.removeItem(key);
+        if (activeWorkspace() === owner) location.reload();
       },
       setLastInput(lastInput: string) {
         set({
